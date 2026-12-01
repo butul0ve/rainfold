@@ -65,7 +65,7 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         }).buildAsync()
 
     init {
-        bedtime.schedule()
+        bedtime.ensureScheduled()
         future.addListener({
             runCatching { future.get() }.onSuccess {
                 controller = it
