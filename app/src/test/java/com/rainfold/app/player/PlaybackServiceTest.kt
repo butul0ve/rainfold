@@ -225,6 +225,7 @@ class PlaybackServiceTest {
 
     private class BlockingOutput : AudioOutput {
         override val bufferSizeInFrames = 1024
+        override val playbackHeadPosition = 0
         override val underrunCount = 0
         val writes = LinkedBlockingQueue<Unit>()
         val results = LinkedBlockingQueue<Int>()
