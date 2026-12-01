@@ -89,6 +89,10 @@ Gradle dependencies are cached; only branch push runs can update the cache. New 
 
 The run's **Artifacts** section provides `rainfold-debug` (APK, only when verification succeeds) and `verification-reports` (JUnit XML, HTML test reports and lint reports, also uploaded after a failed check when available). Both expire after 3 days to limit storage use. A failed test, lint error or build failure fails the job; existing lint warnings remain visible in the report. This CI does not replace the listening and device acceptance below.
 
+[Playback on Android Emulator](.github/workflows/playback-emulator.yml) runs short instrumentation tests on API 26 and 35 for every PR. They play the Quiet Focus scene, exercise system Pause/Resume/Stop controls with the screen off, and check that a fresh process restores the scene in the idle state.
+
+Every Sunday at 01:17 UTC the workflow tests `develop` on API 35. It plays Quiet Focus for two hours, samples the AudioTrack playback head, records underruns, and checks that timer expiry releases the track and playback wake lock. GitHub activates the schedule once the workflow is on the default branch. For manual runs select `smoke` or `weekly`. Each `playback-api-<API>` artifact contains the instrumentation results, emulator log and audio diagnostics for three days.
+
 ### Verification status
 
 Verification on `develop` at `b325a50` (18 November 2026) completed with **128 passing tests, including Robolectric, with no failures, errors or skips**. The debug APK build and Android Lint tasks succeeded. Lint reported 0 errors and 13 warnings. The full suite included the Sleep/Focus service and bedtime reminder tests. Device and listening acceptance for stages 1–4 remains open.
