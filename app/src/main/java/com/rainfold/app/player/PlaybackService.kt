@@ -24,6 +24,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
 import androidx.core.content.edit
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
@@ -238,12 +239,15 @@ class PlaybackService : MediaSessionService() {
                         NotificationManager.IMPORTANCE_LOW
                     )
                 )
-                startForeground(
-                    1001, Notification.Builder(this, "playback")
+                // Keep the platform session attached while re-entering the foreground on Resume.
+                val notificationId = DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID
+                val notification = manager.activeNotifications.firstOrNull { it.id == notificationId }?.notification
+                    ?: Notification.Builder(this, "playback")
+                        .setStyle(Notification.MediaStyle().setMediaSession(checkNotNull(mediaSession).platformToken))
                         .setSmallIcon(android.R.drawable.ic_media_play)
                         .setContentTitle(languageSettings.localizedContext().getString(R.string.app_name))
                         .setContentText(languageSettings.localizedContext().getString(R.string.play)).build()
-                )
+                startForeground(notificationId, notification)
                 if (!hasFocus) {
                     hasFocus =
                         audioManager.requestAudioFocus(focusRequest) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
