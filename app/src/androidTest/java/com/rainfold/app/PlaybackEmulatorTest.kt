@@ -1,5 +1,9 @@
 package com.rainfold.app
 
+import android.app.Notification
+import android.app.NotificationManager
+import android.media.session.MediaController as SystemMediaController
+import android.media.session.MediaSession
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
@@ -48,15 +52,22 @@ class PlaybackEmulatorTest {
     @Test fun backgroundControls() {
         startScene(0)
         background()
-        shell("input keyevent KEYCODE_MEDIA_PAUSE")
+        // Use the same platform session token exposed to Android's media controls.
+        val manager = context.getSystemService(NotificationManager::class.java)
+        fun mediaToken(): MediaSession.Token? = manager.activeNotifications.firstNotNullOfOrNull {
+            it.notification.extras.getParcelable<MediaSession.Token>(Notification.EXTRA_MEDIA_SESSION)
+        }
+        await("system media notification") { mediaToken() != null }
+        val controls = SystemMediaController(context, checkNotNull(mediaToken())).transportControls
+        controls.pause()
         await("paused") { status() == "paused" && !holdsPlaybackLock() }
         val resumeTime = SystemClock.elapsedRealtime()
-        shell("input keyevent KEYCODE_MEDIA_PLAY")
+        controls.play()
         await("resumed") { status() == "playing" && holdsPlaybackLock() }
         await("audible frames after resume", 30_000) {
             latestSample()?.let { it.time > resumeTime && it.frames > 0 && it.audible } == true
         }
-        shell("input keyevent KEYCODE_MEDIA_STOP")
+        controls.stop()
         await("stopped") { status() == "idle" && !holdsPlaybackLock() }
     }
 
