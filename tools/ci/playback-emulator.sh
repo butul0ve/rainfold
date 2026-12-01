@@ -4,6 +4,9 @@ set -euo pipefail
 # The workflow owns a fresh AVD on this port. Never select an attached device.
 export PATH="$ANDROID_HOME/platform-tools:$PATH"
 export ANDROID_SERIAL=emulator-5554
+export ANDROID_USER_HOME="$RUNNER_TEMP/rainfold-android"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 api=${1:?missing Android API level}
 suite=${2:?missing test suite}
 case "$suite" in
@@ -15,7 +18,8 @@ mkdir -p emulator-results
 image="system-images;android-${api};google_apis;x86_64"
 sdk_tools="$ANDROID_HOME/cmdline-tools/latest/bin"
 "$sdk_tools/sdkmanager" "platform-tools" "emulator" "$image"
-echo no | "$sdk_tools/avdmanager" create avd --name rainfold-ci --package "$image"
+"$sdk_tools/avdmanager" create avd --name rainfold-ci --package "$image" --device pixel_2
+"$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx rainfold-ci
 
 "$ANDROID_HOME/emulator/emulator" -avd rainfold-ci -port 5554 -accel on \
   -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect \
