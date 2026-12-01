@@ -125,7 +125,8 @@ class NoisePlayer internal constructor(
                         if (elapsedRealtime() - lastDiagnostic >= 10_000) {
                             Log.d(
                                 "RainfoldAudio",
-                                "renderer=$id head=${track.playbackHeadPosition} underruns=${track.underrunCount}, " +
+                                "time=$now audible=${buffer.any { kotlin.math.abs(it) > 0.0001f }} " +
+                                    "renderer=$id head=${track.playbackHeadPosition} underruns=${track.underrunCount}, " +
                                     "bufferFrames=${track.bufferSizeInFrames}, maxRenderUs=${maxRenderNs / 1000}"
                             )
                             lastDiagnostic = elapsedRealtime()

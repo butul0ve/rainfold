@@ -6,7 +6,7 @@ export ANDROID_SERIAL=emulator-5554
 api=${1:?missing Android API level}
 suite=${2:?missing test suite}
 case "$suite" in
-  smoke) methods=(backgroundControls restoredScene) ;;
+  smoke) methods=(backgroundControls prepareRestore restoredScene) ;;
   weekly) methods=(twoHourPlayback) ;;
   *) exit 2 ;;
 esac
@@ -27,11 +27,17 @@ adb install -g app/build/outputs/apk/debug/app-debug.apk
 adb install -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb logcat -v threadtime RainfoldAudio:D AndroidRuntime:E '*:S' > emulator-results/playback.log &
 for method in "${methods[@]}"; do
-  if [[ "$method" == restoredScene ]]; then
+  report="emulator-results/$method.txt"
+  args=(-e suite "$suite")
+  if [[ "$method" == prepareRestore ]]; then
+    adb shell pm clear com.rainfold.app
+    method=restoredScene
+    args+=(-e restorePhase prepare)
+  elif [[ "$method" == restoredScene ]]; then
+    args+=(-e restorePhase verify)
     adb shell am force-stop com.rainfold.app
   fi
-  report="emulator-results/$method.txt"
-  adb shell am instrument -w -r -e class "com.rainfold.app.PlaybackEmulatorTest#$method" \
+  adb shell am instrument -w -r "${args[@]}" -e class "com.rainfold.app.PlaybackEmulatorTest#$method" \
     com.rainfold.app.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' | tee "$report"
   # am instrument can exit successfully after an assertion failure or an empty run.
   grep -Fxq 'OK (1 test)' "$report"

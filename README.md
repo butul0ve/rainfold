@@ -91,7 +91,7 @@ The run's **Artifacts** section provides `rainfold-debug` (APK, only when verifi
 
 [Playback on Android Emulator](.github/workflows/playback-emulator.yml) runs short instrumentation tests on API 26 and 35 for every PR. They play the Quiet Focus scene, exercise system Pause/Resume/Stop controls with the screen off, and check that a fresh process restores the scene in the idle state.
 
-Every Sunday at 01:17 UTC the workflow tests `develop` on API 35. It plays Quiet Focus for two hours, samples the AudioTrack playback head, records underruns, and checks that timer expiry releases the track and playback wake lock. GitHub activates the schedule once the workflow is on the default branch. For manual runs select `smoke` or `weekly`. Each `playback-api-<API>` artifact contains the instrumentation results, emulator log and audio diagnostics for three days.
+Every Sunday at 01:17 UTC the workflow tests `develop` on API 35. It plays Quiet Focus for two hours, samples the AudioTrack playback head and rendered PCM, fails on sustained underruns or slow playback, and checks that timer expiry releases the track and playback wake lock. GitHub activates the schedule once the workflow is on the default branch. For manual runs select `smoke` or `weekly`. Each `playback-api-<API>` artifact contains the instrumentation results, emulator log and audio diagnostics for three days.
 
 ### Verification status
 

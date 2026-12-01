@@ -20,6 +20,8 @@ import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.json.JSONObject
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,43 +50,63 @@ class PlaybackEmulatorTest {
         background()
         shell("input keyevent KEYCODE_MEDIA_PAUSE")
         await("paused") { status() == "paused" && !holdsPlaybackLock() }
+        val resumeTime = SystemClock.elapsedRealtime()
         shell("input keyevent KEYCODE_MEDIA_PLAY")
         await("resumed") { status() == "playing" && holdsPlaybackLock() }
+        await("audible frames after resume", 30_000) {
+            latestSample()?.let { it.time > resumeTime && it.frames > 0 && it.audible } == true
+        }
         shell("input keyevent KEYCODE_MEDIA_STOP")
         await("stopped") { status() == "idle" && !holdsPlaybackLock() }
     }
 
-    // CI starts this method in a fresh process after backgroundControls.
+    // The host runs both phases with a process restart between invocations.
     @Test fun restoredScene() {
+        val phase = InstrumentationRegistry.getArguments().getString("restorePhase")
+        assumeTrue(phase == "prepare" || phase == "verify")
+        if (phase == "prepare") {
+            command(PlaybackService.SCENE, Bundle().apply {
+                putString("operation", "select")
+                putString("id", "builtin:quiet-focus")
+            })
+        }
         await("restored scene in idle") {
             main { controller.sessionExtras.getString("status") == "idle" &&
                 controller.sessionExtras.getBoolean("rainEnabled") &&
-                controller.mediaMetadata.title.toString() == "Quiet Focus" }
+                controller.sessionExtras.getString("sceneLibrary")?.let {
+                    JSONObject(it).optString("selected") == "builtin:quiet-focus"
+                } == true }
         }
         assertFalse(holdsPlaybackLock())
     }
 
     @Test fun twoHourPlayback() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("suite") == "weekly")
         val duration = TimeUnit.HOURS.toMillis(2)
         val start = SystemClock.elapsedRealtime()
         startScene(duration)
         background()
-        val sample = Regex("""renderer=(\d+) head=(\d+) underruns=(\d+)""")
-        var lastHead = 0
-        var renderer: String? = null
+        var previous: Sample? = null
+        var intervalsWithUnderruns = 0
         // Leave the final seconds for the natural timer transition.
         while (SystemClock.elapsedRealtime() - start < duration - 60_000) {
             SystemClock.sleep(30_000)
             assertEquals("playing", status())
             assertTrue("playback wake lock released early", holdsPlaybackLock())
             assertFalse("screen woke up", context.getSystemService(PowerManager::class.java).isInteractive)
-            val log = audioLog()
-            val latest = sample.findAll(log).lastOrNull() ?: error("No AudioTrack diagnostic")
-            val (id, position, underruns) = latest.destructured
-            if (renderer != null) assertEquals("renderer restarted", renderer, id)
-            renderer = id
-            assertTrue("AudioTrack stalled at $position frames (underruns=$underruns)", position.toInt() > lastHead)
-            lastHead = position.toInt()
+            val sample = checkNotNull(latestSample()) { "No AudioTrack diagnostic" }
+            assertTrue("Silent render buffer", sample.audible)
+            assertTrue("Stale AudioTrack diagnostic", SystemClock.elapsedRealtime() - sample.time in 0..20_000)
+            previous?.let { before ->
+                assertEquals("Renderer restarted", before.renderer, sample.renderer)
+                val elapsed = sample.time - before.time
+                // Allow scheduling jitter, but require at least 90% of the 48 kHz rate.
+                assertTrue("AudioTrack too slow: $before -> $sample",
+                    elapsed > 0 && sample.frames - before.frames >= elapsed * 48 * 0.9)
+                intervalsWithUnderruns = if (sample.underruns > before.underruns) intervalsWithUnderruns + 1 else 0
+                assertTrue("Underruns in three consecutive intervals: $sample", intervalsWithUnderruns < 3)
+            }
+            previous = sample
         }
         await("timer expiry and wake lock release", 150_000) { status() == "idle" && !holdsPlaybackLock() }
         assertTrue("AudioTrack was not released", "AudioTrack released" in audioLog())
@@ -111,6 +133,15 @@ class PlaybackEmulatorTest {
     private fun status() = main {
         check(!controller.sessionExtras.getBoolean("failed")) { "PlaybackService reported audio failure" }
         controller.sessionExtras.getString("status")
+    }
+
+    private data class Sample(val time: Long, val audible: Boolean, val renderer: Long, val frames: Long, val underruns: Int)
+
+    private val diagnostic = Regex("""time=(\d+) audible=(true|false) renderer=(\d+) head=(\d+) underruns=(\d+)""")
+
+    private fun latestSample(): Sample? = diagnostic.findAll(audioLog()).lastOrNull()?.let {
+        val (time, audible, renderer, frames, underruns) = it.destructured
+        Sample(time.toLong(), audible.toBoolean(), renderer.toLong(), frames.toLong(), underruns.toInt())
     }
 
     private fun audioLog() = shell("logcat -d --pid=${Process.myPid()} -s RainfoldAudio:D")
