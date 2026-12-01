@@ -200,6 +200,18 @@ class PlaybackService : MediaSessionService() {
         observeSession()
     }
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent == null && clockSession.state() is PlaybackState.Idle &&
+            !clockSession.hasCompletion && !playbackActive && !cuePlaying && !wakeLock.isHeld &&
+            !hasActiveBreak() && mediaSession?.connectedControllers.orEmpty().isEmpty()
+        ) {
+            handler.removeCallbacks(tick)
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        return super.onStartCommand(intent, flags, startId)
+    }
+
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
         mediaSession
 
@@ -295,12 +307,14 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    private fun hasActiveBreak() = focusProgress.breakRemaining(SystemClock.elapsedRealtime(), bootCount)?.isPositive() == true
+
     private fun observeSession() {
         handler.removeCallbacks(tick)
         val playback = clockSession.state()
         val active = playback is PlaybackState.Playing || clockSession.hasCompletion ||
             (playback is PlaybackState.Paused && clockSession.settings.endAtMinute != null) ||
-            (focusProgress.breakRemaining(SystemClock.elapsedRealtime(), bootCount)?.isPositive() == true)
+            hasActiveBreak()
         handler.postDelayed(tick, if (active) 250 else 60_000)
     }
 
