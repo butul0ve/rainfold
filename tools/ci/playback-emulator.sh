@@ -25,7 +25,14 @@ sdk_tools="$ANDROID_HOME/cmdline-tools/latest/bin"
   -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect \
   > emulator-results/emulator.log 2>&1 &
 emulator_pid=$!
-trap 'kill "$emulator_pid" 2>/dev/null || true' EXIT
+cleanup() {
+  if [[ $? != 0 ]]; then
+    timeout 10 adb logcat -d -t 8000 > emulator-results/system.log || true
+    timeout 10 adb shell dumpsys audio > emulator-results/audio.txt || true
+  fi
+  kill "$emulator_pid" 2>/dev/null || true
+}
+trap cleanup EXIT
 timeout 240 adb wait-for-device
 timeout 300 bash -c 'until [[ $(adb shell getprop sys.boot_completed | tr -d "\r") == 1 ]]; do sleep 2; done'
 adb install -g app/build/outputs/apk/debug/app-debug.apk

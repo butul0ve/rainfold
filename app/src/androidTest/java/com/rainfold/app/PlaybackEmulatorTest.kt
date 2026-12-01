@@ -65,6 +65,7 @@ class PlaybackEmulatorTest {
         controls.play()
         await("resumed") { status() == "playing" && holdsPlaybackLock() }
         await("audible frames after resume", 30_000) {
+            assertEquals("Playback interrupted after resume", "playing", status())
             latestSample()?.let { it.time > resumeTime && it.frames > 0 && it.audible } == true
         }
         controls.stop()
