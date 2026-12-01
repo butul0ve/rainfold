@@ -5,6 +5,7 @@ import android.app.AlarmManager
 import android.app.Application
 import android.app.NotificationManager
 import android.content.Intent
+import com.rainfold.app.ui.PlaybackViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -36,6 +37,37 @@ class BedtimeReminderTest {
         assertEquals(1, alarms.scheduledAlarms.size)
         reminder.configure(reminder.settings.copy(enabled = false))
         assertTrue(alarms.scheduledAlarms.isEmpty())
+    }
+
+    @Test
+    fun `opening app with unchanged settings preserves overdue alarm awaiting delivery`() {
+        val settings = ReminderSettings(true)
+        BedtimeReminder(context).configure(settings)
+        val manager = context.getSystemService(AlarmManager::class.java)
+        val alarms = shadowOf(manager)
+        val pending = requireNotNull(alarms.scheduledAlarms.single().operation)
+        val overdue = System.currentTimeMillis() - 5 * 60_000L
+        manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, overdue, pending)
+
+        val viewModel = PlaybackViewModel(context)
+        assertEquals(settings, viewModel.state.value.reminder)
+        assertEquals(overdue, alarms.scheduledAlarms.single().triggerAtTime)
+        viewModel.configureReminder(settings)
+        assertEquals(overdue, alarms.scheduledAlarms.single().triggerAtTime)
+    }
+
+    @Test
+    fun `opening app restores enabled reminder when its pending intent is missing`() {
+        val settings = ReminderSettings(true)
+        BedtimeReminder(context).configure(settings)
+        val manager = context.getSystemService(AlarmManager::class.java)
+        val alarms = shadowOf(manager)
+        val pending = requireNotNull(alarms.scheduledAlarms.single().operation)
+        manager.cancel(pending)
+        pending.cancel()
+
+        PlaybackViewModel(context)
+        assertEquals(1, alarms.scheduledAlarms.size)
     }
 
     @Test

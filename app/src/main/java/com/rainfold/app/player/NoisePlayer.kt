@@ -125,7 +125,9 @@ class NoisePlayer internal constructor(
                         if (elapsedRealtime() - lastDiagnostic >= 10_000) {
                             Log.d(
                                 "RainfoldAudio",
-                                "underruns=${track.underrunCount}, bufferFrames=${track.bufferSizeInFrames}, maxRenderUs=${maxRenderNs / 1000}"
+                                "time=$now audible=${buffer.any { kotlin.math.abs(it) > 0.0001f }} " +
+                                    "renderer=$id head=${track.playbackHeadPosition} underruns=${track.underrunCount}, " +
+                                    "bufferFrames=${track.bufferSizeInFrames}, maxRenderUs=${maxRenderNs / 1000}"
                             )
                             lastDiagnostic = elapsedRealtime()
                             maxRenderNs = 0
@@ -201,6 +203,7 @@ class NoisePlayer internal constructor(
 internal interface AudioOutput {
     val bufferSizeInFrames: Int
     val underrunCount: Int
+    val playbackHeadPosition: Int
     fun play()
     fun write(buffer: FloatArray, offset: Int, size: Int): Int
     fun pause()
@@ -233,10 +236,14 @@ private class AndroidAudioOutput : AudioOutput {
     }
 
     override val bufferSizeInFrames: Int get() = track.bufferSizeInFrames
+    override val playbackHeadPosition: Int get() = track.playbackHeadPosition
     override val underrunCount: Int get() = track.underrunCount
     override fun play() = track.play()
     override fun write(buffer: FloatArray, offset: Int, size: Int): Int =
         track.write(buffer, offset, size, AudioTrack.WRITE_BLOCKING)
     override fun pause() = track.pause()
-    override fun release() = track.release()
+    override fun release() {
+        track.release()
+        if (BuildConfig.DEBUG) Log.d("RainfoldAudio", "AudioTrack released")
+    }
 }

@@ -16,6 +16,9 @@ class LanguageSettings(private val context: Context) {
     val selected: AppLanguage?
         get() = preferences.getString("selected_language", null)?.let(AppLanguage::fromTag)
 
+    private val platformLocaleInitialized: Boolean
+        get() = preferences.getBoolean("platform_locale_initialized", false)
+
     // Existing installs have no selection marker and receive the same dialog as new installs.
     val selectionRequired: Boolean
         get() = !preferences.getBoolean("selection_completed", false) || selected == null
@@ -30,7 +33,7 @@ class LanguageSettings(private val context: Context) {
 
     /** One-time transfer when a device with a saved pre-13 choice upgrades to Android 13+. */
     fun migrateToPlatformLocales() {
-        if (Build.VERSION.SDK_INT < 33 || preferences.getBoolean("platform_locale_initialized", false)) return
+        if (Build.VERSION.SDK_INT < 33 || platformLocaleInitialized) return
         val manager = context.getSystemService(LocaleManager::class.java)
         if (manager.applicationLocales.isEmpty) selected?.let {
             manager.applicationLocales = LocaleList.forLanguageTags(it.tag)
@@ -44,9 +47,13 @@ class LanguageSettings(private val context: Context) {
     fun stopObserving(listener: SharedPreferences.OnSharedPreferenceChangeListener) =
         preferences.unregisterOnSharedPreferenceChangeListener(listener)
 
-    /** AppCompat updates Activities below API 33; services need the same saved locale explicitly. */
+    /** Background components can run before the first Activity migrates a pre-13 choice. */
     fun localizedContext(): Context {
-        if (Build.VERSION.SDK_INT >= 33) return context
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (platformLocaleInitialized) return context
+            val manager = context.getSystemService(LocaleManager::class.java)
+            if (!manager.applicationLocales.isEmpty) return context
+        }
         val language = selected ?: return context
         val configuration = Configuration(context.resources.configuration).apply {
             setLocales(LocaleList(Locale.forLanguageTag(language.tag)))

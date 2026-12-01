@@ -415,6 +415,7 @@ class NoisePlayerTest {
         private val releaseError: RuntimeException? = null,
     ) : AudioOutput {
         override val bufferSizeInFrames = 1024
+        override val playbackHeadPosition = 0
         override val underrunCount = 0
         val writes = LinkedBlockingQueue<Write>()
         val buffers = LinkedBlockingQueue<FloatArray>()

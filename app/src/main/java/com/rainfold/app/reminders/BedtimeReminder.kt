@@ -28,6 +28,7 @@ class BedtimeReminder(private val context: Context) {
 
     fun configure(settings: ReminderSettings) {
         require(settings.minuteOfDay in 0..1439)
+        if (settings == this.settings) return
         preferences.edit {
             putBoolean("enabled", settings.enabled)
             putInt("minute", settings.minuteOfDay)
@@ -36,15 +37,28 @@ class BedtimeReminder(private val context: Context) {
         if (!settings.enabled) context.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
     }
 
+    fun ensureScheduled() {
+        if (settings.enabled && pendingIntent(PendingIntent.FLAG_NO_CREATE) == null) schedule()
+    }
+
+    private fun pendingIntent(flags: Int): PendingIntent? = PendingIntent.getBroadcast(
+        context, 0, Intent(context, BedtimeReminderReceiver::class.java).setAction(ACTION),
+        flags or PendingIntent.FLAG_IMMUTABLE,
+    )
+
     fun schedule() {
         val alarm = context.getSystemService(AlarmManager::class.java)
-        val pending = PendingIntent.getBroadcast(context, 0, Intent(context, BedtimeReminderReceiver::class.java)
-            .setAction(ACTION), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        alarm.cancel(pending)
-        if (settings.enabled) {
-            val at = LocalSessionTime.next(settings.minuteOfDay, ZonedDateTime.now()).toInstant().toEpochMilli()
-            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+        val settings = settings
+        if (!settings.enabled) {
+            pendingIntent(PendingIntent.FLAG_NO_CREATE)?.let { pending ->
+                alarm.cancel(pending)
+                pending.cancel()
+            }
+            return
         }
+        val pending = requireNotNull(pendingIntent(PendingIntent.FLAG_UPDATE_CURRENT))
+        val at = LocalSessionTime.next(settings.minuteOfDay, ZonedDateTime.now()).toInstant().toEpochMilli()
+        alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
     }
 
     fun notifyIfEnabled() {

@@ -1,10 +1,16 @@
 package com.rainfold.app.player
 
+import android.app.Service
 import android.content.Intent
+import android.content.Context
 import android.os.Bundle
+import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
+import android.provider.Settings
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaController
 import androidx.media3.session.MediaSession
 import com.rainfold.app.domain.NoiseMix
 import com.rainfold.app.domain.NoiseType
@@ -26,6 +32,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
@@ -34,6 +41,70 @@ import org.robolectric.util.ReflectionHelpers
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class PlaybackServiceTest {
+    @Test
+    fun `empty sticky restart stops the matching start and cancels updates`() {
+        val controller = Robolectric.buildService(PlaybackService::class.java).create()
+        val service = controller.get()
+        val handler = ReflectionHelpers.getField<Handler>(service, "handler")
+        val tick = ReflectionHelpers.getField<Runnable>(service, "tick")
+        try {
+            assertTrue(handler.hasCallbacks(tick))
+            assertEquals(Service.START_NOT_STICKY, service.onStartCommand(null, 0, 7))
+            assertEquals(7, shadowOf(service).stopSelfId)
+            assertFalse(handler.hasCallbacks(tick))
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun `explicit idle start keeps the service running`() {
+        val controller = Robolectric.buildService(PlaybackService::class.java).create()
+        try {
+            val service = controller.get()
+            assertEquals(Service.START_STICKY, service.onStartCommand(Intent(), 0, 1))
+            assertFalse(shadowOf(service).isStoppedBySelf)
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun `sticky restart keeps an idle session with a connected controller`() {
+        val controller = Robolectric.buildService(PlaybackService::class.java).create()
+        val service = controller.get()
+        val session = service.onGetSessionForTest()
+        val connection = MediaController.Builder(service, session.token).buildAsync()
+        try {
+            shadowOf(Looper.getMainLooper()).idle()
+            connection.get(5, TimeUnit.SECONDS)
+            assertTrue(session.connectedControllers.isNotEmpty())
+            assertEquals(Service.START_STICKY, service.onStartCommand(null, 0, 1))
+            assertFalse(shadowOf(service).isStoppedBySelf)
+        } finally {
+            MediaController.releaseFuture(connection)
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun `sticky restart preserves a restored focus break`() {
+        val context = RuntimeEnvironment.getApplication()
+        Settings.Global.putInt(context.contentResolver, Settings.Global.BOOT_COUNT, 3)
+        context.getSharedPreferences("playback", Context.MODE_PRIVATE).edit()
+            .putLong("breakDeadline", SystemClock.elapsedRealtime() + 60_000)
+            .putInt("breakBoot", 3)
+            .apply()
+        val controller = Robolectric.buildService(PlaybackService::class.java).create()
+        val service = controller.get()
+        try {
+            assertEquals(Service.START_STICKY, service.onStartCommand(null, 0, 2))
+            assertFalse(shadowOf(service).isStoppedBySelf)
+        } finally {
+            controller.destroy()
+        }
+    }
+
     @Test
     fun `removing playing task stops playback and releases foreground and audio resources`() {
         checkTaskRemoval(pauseFirst = false)
@@ -225,6 +296,7 @@ class PlaybackServiceTest {
 
     private class BlockingOutput : AudioOutput {
         override val bufferSizeInFrames = 1024
+        override val playbackHeadPosition = 0
         override val underrunCount = 0
         val writes = LinkedBlockingQueue<Unit>()
         val results = LinkedBlockingQueue<Int>()
