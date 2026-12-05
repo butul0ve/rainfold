@@ -88,7 +88,33 @@ class PlaybackServiceTest {
     }
 
     @Test
-    fun `sticky restart preserves a restored focus break`() {
+    fun `restored focus break expiry does not stop a connected controller`() {
+        val context = RuntimeEnvironment.getApplication()
+        Settings.Global.putInt(context.contentResolver, Settings.Global.BOOT_COUNT, 3)
+        context.getSharedPreferences("playback", Context.MODE_PRIVATE).edit()
+            .putLong("breakDeadline", SystemClock.elapsedRealtime() + 1_000)
+            .putInt("breakBoot", 3)
+            .apply()
+        val controller = Robolectric.buildService(PlaybackService::class.java).create()
+        val service = controller.get()
+        val session = service.onGetSessionForTest()
+        val connection = MediaController.Builder(service, session.token).buildAsync()
+        try {
+            shadowOf(Looper.getMainLooper()).idle()
+            connection.get(5, TimeUnit.SECONDS)
+            assertTrue(session.connectedControllers.isNotEmpty())
+            assertEquals(Service.START_STICKY, service.onStartCommand(null, 0, 1))
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+            assertFalse(shadowOf(service).isStoppedBySelf)
+            assertTrue(session.connectedControllers.isNotEmpty())
+        } finally {
+            MediaController.releaseFuture(connection)
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun `empty sticky restart stops after the restored focus break expires`() {
         val context = RuntimeEnvironment.getApplication()
         Settings.Global.putInt(context.contentResolver, Settings.Global.BOOT_COUNT, 3)
         context.getSharedPreferences("playback", Context.MODE_PRIVATE).edit()
@@ -99,7 +125,14 @@ class PlaybackServiceTest {
         val service = controller.get()
         try {
             assertEquals(Service.START_STICKY, service.onStartCommand(null, 0, 2))
+            val handler = ReflectionHelpers.getField<Handler>(service, "handler")
+            val tick = ReflectionHelpers.getField<Runnable>(service, "tick")
+            val looper = shadowOf(Looper.getMainLooper())
+            looper.idleFor(Duration.ofSeconds(59))
             assertFalse(shadowOf(service).isStoppedBySelf)
+            looper.idleFor(Duration.ofSeconds(2))
+            assertEquals(2, shadowOf(service).stopSelfId)
+            assertFalse(handler.hasCallbacks(tick))
         } finally {
             controller.destroy()
         }
@@ -250,6 +283,40 @@ class PlaybackServiceTest {
             service.scene("play", "builtin:quiet-focus")
             assertTrue(clock.state() is PlaybackState.Playing)
             assertEquals(remaining, (clock.state() as PlaybackState.Playing).remaining)
+        } finally {
+            controller.destroy()
+        }
+    }
+
+    @Test
+    fun `quick playback uses current mix and preserves an existing deadline`() {
+        val controller = Robolectric.buildService(PlaybackService::class.java).create()
+        val service = controller.get()
+        val output = BlockingOutput()
+        val engine = NoisePlayer({ output }, { 0 }, {}, {}, { FloatArray(48_000) })
+        ReflectionHelpers.setField(service, "engine\$delegate", lazyOf(engine))
+        val session = service.onGetSessionForTest()
+        val clock = ReflectionHelpers.getField<PlaybackSession>(service, "clockSession")
+        clock.configure(SessionSettings(duration = 15.minutes))
+        val mix = NoiseMix(NoiseType.BROWN, 0.23f)
+        clock.dispatch(PlaybackCommand.UpdateMix(mix))
+        try {
+            assertEquals(0, service.handleQuickPlay(PlaybackService.PLAY_30_MINUTES))
+            assertTrue(output.writes.poll(5, TimeUnit.SECONDS) != null)
+            assertEquals(mix, (clock.state() as PlaybackState.Playing).mix)
+            assertEquals(30.minutes, clock.activeSettings.duration)
+            assertEquals(30.minutes.inWholeMilliseconds, session.sessionExtras.getLong("duration"))
+            val deadline = clock.deadline
+            assertEquals(0, service.handleQuickPlay(PlaybackService.PLAY_LAST))
+            assertEquals(0, service.handleQuickPlay(PlaybackService.PLAY_30_MINUTES))
+            assertEquals(deadline, clock.deadline)
+            session.player.pause()
+            assertTrue(clock.state() is PlaybackState.Paused)
+            assertEquals(0, service.handleQuickPlay(PlaybackService.PLAY_30_MINUTES))
+            assertTrue(clock.state() is PlaybackState.Paused)
+            assertEquals(0, service.handleQuickPlay(PlaybackService.PLAY_LAST))
+            assertTrue(clock.state() is PlaybackState.Playing)
+            assertEquals(15.minutes, clock.settings.duration)
         } finally {
             controller.destroy()
         }
