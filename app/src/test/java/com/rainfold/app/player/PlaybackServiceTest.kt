@@ -88,7 +88,7 @@ class PlaybackServiceTest {
     }
 
     @Test
-    fun `sticky restart preserves a restored focus break`() {
+    fun `empty sticky restart stops after the restored focus break expires`() {
         val context = RuntimeEnvironment.getApplication()
         Settings.Global.putInt(context.contentResolver, Settings.Global.BOOT_COUNT, 3)
         context.getSharedPreferences("playback", Context.MODE_PRIVATE).edit()
@@ -99,7 +99,14 @@ class PlaybackServiceTest {
         val service = controller.get()
         try {
             assertEquals(Service.START_STICKY, service.onStartCommand(null, 0, 2))
+            val handler = ReflectionHelpers.getField<Handler>(service, "handler")
+            val tick = ReflectionHelpers.getField<Runnable>(service, "tick")
+            val looper = shadowOf(Looper.getMainLooper())
+            looper.idleFor(Duration.ofSeconds(59))
             assertFalse(shadowOf(service).isStoppedBySelf)
+            looper.idleFor(Duration.ofSeconds(2))
+            assertEquals(2, shadowOf(service).stopSelfId)
+            assertFalse(handler.hasCallbacks(tick))
         } finally {
             controller.destroy()
         }

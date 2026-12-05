@@ -80,6 +80,7 @@ class PlaybackService : MediaSessionService() {
             field = value
             encodedLibrary = SceneLibraryJson.encode(value)
         }
+    private var restoredStartId: Int? = null
     private var releaseGeneration = 0
     private val preferences by lazy { getSharedPreferences("playback", MODE_PRIVATE) }
     private val languageSettings by lazy { LanguageSettings(this) }
@@ -97,7 +98,8 @@ class PlaybackService : MediaSessionService() {
                 dispatch(PlaybackCommand.Stop, naturalEnd = true)
             } else {
                 publish()
-                observeSession()
+                val startId = restoredStartId
+                if (startId == null || !stopIdleRestart(startId)) observeSession()
             }
         }
     }
@@ -201,15 +203,20 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent == null && clockSession.state() is PlaybackState.Idle &&
-            !clockSession.hasCompletion && !playbackActive && !cuePlaying && !wakeLock.isHeld &&
-            !hasActiveBreak() && mediaSession?.connectedControllers.orEmpty().isEmpty()
-        ) {
-            handler.removeCallbacks(tick)
-            stopSelf(startId)
-            return START_NOT_STICKY
-        }
+        restoredStartId = if (intent == null) startId else null
+        if (intent == null && stopIdleRestart(startId)) return START_NOT_STICKY
         return super.onStartCommand(intent, flags, startId)
+    }
+
+    private fun stopIdleRestart(startId: Int): Boolean {
+        if (clockSession.state() !is PlaybackState.Idle || clockSession.hasCompletion ||
+            playbackActive || cuePlaying || wakeLock.isHeld || hasActiveBreak() ||
+            mediaSession?.connectedControllers.orEmpty().isNotEmpty()
+        ) return false
+        restoredStartId = null
+        handler.removeCallbacks(tick)
+        stopSelf(startId)
+        return true
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
