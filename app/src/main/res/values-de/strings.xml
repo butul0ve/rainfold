@@ -109,4 +109,7 @@
     <string name="reminder_time">Erinnerung um %1$02d:%2$02d</string>
     <string name="reminder_hint">Standardmäßig aus. Eine stille lokale Erinnerung pro Tag; Android kann sie verzögern. Sie startet keine Wiedergabe.</string>
     <string name="reminder_permission">Rainfold-Benachrichtigungen in den Android-Einstellungen erlauben, um Erinnerungen zu erhalten.</string>
+    <string name="shortcut_play_last">Letzte Szene</string>
+    <string name="shortcut_play_thirty">30 Min. abspielen</string>
+    <string name="shortcut_play_failed">Die Wiedergabe konnte nicht über die Verknüpfung gestartet werden.</string>
 </resources>

@@ -109,4 +109,7 @@
     <string name="reminder_time">提醒时间 %1$02d:%2$02d</string>
     <string name="reminder_hint">默认关闭。每天一条无声本地提醒，Android 可能会延迟发送。不会自动播放声音。</string>
     <string name="reminder_permission">请在 Android 设置中允许 Rainfold 通知以接收提醒。</string>
+    <string name="shortcut_play_last">上次场景</string>
+    <string name="shortcut_play_thirty">播放 30 分钟</string>
+    <string name="shortcut_play_failed">无法通过快捷方式开始播放。</string>
 </resources>

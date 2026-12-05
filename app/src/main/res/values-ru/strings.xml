@@ -109,4 +109,7 @@
     <string name="reminder_time">Напомнить в %1$02d:%2$02d</string>
     <string name="reminder_hint">По умолчанию выключено. Одно тихое локальное напоминание в день; Android может задержать его. Оно не запускает звук.</string>
     <string name="reminder_permission">Разрешите уведомления Rainfold в настройках Android, чтобы получать напоминания.</string>
+    <string name="shortcut_play_last">Последняя сцена</string>
+    <string name="shortcut_play_thirty">Запустить на 30 минут</string>
+    <string name="shortcut_play_failed">Не удалось запустить воспроизведение из ярлыка.</string>
 </resources>
