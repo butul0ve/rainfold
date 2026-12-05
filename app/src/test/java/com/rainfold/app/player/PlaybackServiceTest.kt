@@ -88,6 +88,32 @@ class PlaybackServiceTest {
     }
 
     @Test
+    fun `restored focus break expiry does not stop a connected controller`() {
+        val context = RuntimeEnvironment.getApplication()
+        Settings.Global.putInt(context.contentResolver, Settings.Global.BOOT_COUNT, 3)
+        context.getSharedPreferences("playback", Context.MODE_PRIVATE).edit()
+            .putLong("breakDeadline", SystemClock.elapsedRealtime() + 1_000)
+            .putInt("breakBoot", 3)
+            .apply()
+        val controller = Robolectric.buildService(PlaybackService::class.java).create()
+        val service = controller.get()
+        val session = service.onGetSessionForTest()
+        val connection = MediaController.Builder(service, session.token).buildAsync()
+        try {
+            shadowOf(Looper.getMainLooper()).idle()
+            connection.get(5, TimeUnit.SECONDS)
+            assertTrue(session.connectedControllers.isNotEmpty())
+            assertEquals(Service.START_STICKY, service.onStartCommand(null, 0, 1))
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+            assertFalse(shadowOf(service).isStoppedBySelf)
+            assertTrue(session.connectedControllers.isNotEmpty())
+        } finally {
+            MediaController.releaseFuture(connection)
+            controller.destroy()
+        }
+    }
+
+    @Test
     fun `empty sticky restart stops after the restored focus break expires`() {
         val context = RuntimeEnvironment.getApplication()
         Settings.Global.putInt(context.contentResolver, Settings.Global.BOOT_COUNT, 3)
