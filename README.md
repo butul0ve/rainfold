@@ -17,6 +17,10 @@ Rainfold is an offline Android soundscape player for white, pink and brown noise
 - The app saves mix composition, both volumes, mute states and timer/fade preferences locally. Existing noise-only preferences migrate with rain absent. Process restart restores preferences in the stopped state and never starts audio automatically.
 - The interface provides English, Russian, German and Simplified Chinese resources, scrollable controls and system light/dark themes. The optional **AMOLED background** uses a black surface and is remembered locally. A static scene-colored gradient becomes subtler during Sleep scenes; no background motion is used.
 
+## Launcher shortcuts
+
+Touch and hold the Rainfold launcher icon. **Last scene** starts the current mix or resumes it if paused. **Play for 30 min** starts a one-off 30-minute session when idle without changing the saved timer or interrupting an existing session. Both use the same playback service as the app and then show the player.
+
 ## Language
 
 On first launch, including an existing installation that has never completed language selection, a dialog lists 🇬🇧 English, 🇷🇺 Русский, 🇩🇪 Deutsch and 🇨🇳 简体中文. Select a language and confirm to continue. The choice is saved locally and restored after restart; rotating the screen or leaving the app before confirmation does not complete selection.

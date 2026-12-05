@@ -28,8 +28,14 @@
             </intent-filter>
         </service>
         <activity
+            android:name=".QuickPlaybackActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity="" />
+        <activity
             android:name=".MainActivity"
             android:exported="true">
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/playback_shortcuts" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

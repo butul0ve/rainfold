@@ -288,6 +288,40 @@ class PlaybackServiceTest {
         }
     }
 
+    @Test
+    fun `quick playback uses current mix and preserves an existing deadline`() {
+        val controller = Robolectric.buildService(PlaybackService::class.java).create()
+        val service = controller.get()
+        val output = BlockingOutput()
+        val engine = NoisePlayer({ output }, { 0 }, {}, {}, { FloatArray(48_000) })
+        ReflectionHelpers.setField(service, "engine\$delegate", lazyOf(engine))
+        val session = service.onGetSessionForTest()
+        val clock = ReflectionHelpers.getField<PlaybackSession>(service, "clockSession")
+        clock.configure(SessionSettings(duration = 15.minutes))
+        val mix = NoiseMix(NoiseType.BROWN, 0.23f)
+        clock.dispatch(PlaybackCommand.UpdateMix(mix))
+        try {
+            assertEquals(0, service.handleQuickPlay(PlaybackService.PLAY_30_MINUTES))
+            assertTrue(output.writes.poll(5, TimeUnit.SECONDS) != null)
+            assertEquals(mix, (clock.state() as PlaybackState.Playing).mix)
+            assertEquals(30.minutes, clock.activeSettings.duration)
+            assertEquals(30.minutes.inWholeMilliseconds, session.sessionExtras.getLong("duration"))
+            val deadline = clock.deadline
+            assertEquals(0, service.handleQuickPlay(PlaybackService.PLAY_LAST))
+            assertEquals(0, service.handleQuickPlay(PlaybackService.PLAY_30_MINUTES))
+            assertEquals(deadline, clock.deadline)
+            session.player.pause()
+            assertTrue(clock.state() is PlaybackState.Paused)
+            assertEquals(0, service.handleQuickPlay(PlaybackService.PLAY_30_MINUTES))
+            assertTrue(clock.state() is PlaybackState.Paused)
+            assertEquals(0, service.handleQuickPlay(PlaybackService.PLAY_LAST))
+            assertTrue(clock.state() is PlaybackState.Playing)
+            assertEquals(15.minutes, clock.settings.duration)
+        } finally {
+            controller.destroy()
+        }
+    }
+
     private fun PlaybackService.onGetSessionForTest(): MediaSession = ReflectionHelpers.getField(this, "mediaSession")
 
     private fun PlaybackService.scene(operation: String, id: String? = null, name: String? = null, purpose: ScenePurpose? = null) {

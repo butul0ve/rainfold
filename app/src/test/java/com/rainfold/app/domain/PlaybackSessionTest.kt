@@ -2,6 +2,7 @@ package com.rainfold.app.domain
 
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -23,6 +24,39 @@ class PlaybackSessionTest {
         assertEquals(PlaybackState.Idle, session.dispatch(PlaybackCommand.Stop))
         assertEquals(mix, session.mix)
         assertEquals(PlaybackState.Playing(mix, null), session.dispatch(PlaybackCommand.Play))
+    }
+
+    @Test
+    fun `quick timer is per session and does not change saved settings`() {
+        val settings = SessionMode.SLEEP.defaults().copy(duration = null, endAtMinute = 23 * 60)
+        session.configure(settings)
+        session.dispatch(PlaybackCommand.PlayFor(30.minutes))
+        assertEquals(30.minutes, (session.state() as PlaybackState.Playing).remaining)
+        assertEquals(now + 30.minutes, session.deadline)
+        assertEquals(settings, session.settings)
+        now += 10.minutes
+        session.dispatch(PlaybackCommand.Pause)
+        now += 2.hours
+        assertEquals(20.minutes, (session.state() as PlaybackState.Paused).remaining)
+        session.dispatch(PlaybackCommand.Resume)
+        now += 20.minutes
+        assertEquals(PlaybackState.Idle, session.state())
+        assertEquals(settings.copy(duration = 30.minutes, endAtMinute = null), session.takeCompletion()?.settings)
+        assertEquals(settings, session.activeSettings)
+    }
+
+    @Test
+    fun `quick timer cannot extend or replace a running session`() {
+        session.configure(SessionSettings(duration = 60.seconds))
+        session.dispatch(PlaybackCommand.Play)
+        now += 10.seconds
+        session.dispatch(PlaybackCommand.PlayFor(30.minutes))
+        assertEquals(50.seconds, (session.state() as PlaybackState.Playing).remaining)
+        session.dispatch(PlaybackCommand.Stop)
+        session.dispatch(PlaybackCommand.PlayFor(30.minutes))
+        session.dispatch(PlaybackCommand.Stop)
+        session.dispatch(PlaybackCommand.Play)
+        assertEquals(60.seconds, (session.state() as PlaybackState.Playing).remaining)
     }
 
     @Test

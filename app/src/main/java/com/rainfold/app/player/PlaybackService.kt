@@ -54,6 +54,7 @@ import java.util.UUID
 import com.rainfold.app.dsp.PcmWave
 import com.rainfold.app.localization.LanguageSettings
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 
 @UnstableApi
 class PlaybackService : MediaSessionService() {
@@ -161,18 +162,23 @@ class PlaybackService : MediaSessionService() {
                     session: MediaSession,
                     controller: MediaSession.ControllerInfo
                 ): MediaSession.ConnectionResult {
+                    val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                        .add(SessionCommand(UPDATE, Bundle.EMPTY))
+                        .add(SessionCommand(SCENE, Bundle.EMPTY))
+                    if (controller.uid == applicationInfo.uid) commands.add(SessionCommand(QUICK_PLAY, Bundle.EMPTY))
                     return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-                        .setAvailableSessionCommands(
-                            MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
-                                .add(SessionCommand(UPDATE, Bundle.EMPTY))
-                                .add(SessionCommand(SCENE, Bundle.EMPTY)).build()
-                        ).build()
+                        .setAvailableSessionCommands(commands.build()).build()
                 }
 
                 override fun onCustomCommand(
                     session: MediaSession, controller: MediaSession.ControllerInfo,
                     customCommand: SessionCommand, args: Bundle
                 ): ListenableFuture<SessionResult> {
+                    if (customCommand.customAction == QUICK_PLAY) {
+                        val code = if (controller.uid != applicationInfo.uid) SessionError.ERROR_PERMISSION_DENIED
+                            else handleQuickPlay(args.getString("operation"))
+                        return Futures.immediateFuture(SessionResult(code))
+                    }
                     if (customCommand.customAction == SCENE) {
                         return try {
                             handleSceneCommand(args)
@@ -224,6 +230,24 @@ class PlaybackService : MediaSessionService() {
 
     internal fun handleSettingsCommand(args: Bundle) {
         dispatch(PlaybackCommand.Configure(args.readSettings(clockSession.settings)))
+    }
+
+    internal fun handleQuickPlay(operation: String?): Int {
+        val state = clockSession.state()
+        val command = when (operation) {
+            PLAY_LAST -> when (state) {
+                PlaybackState.Idle -> PlaybackCommand.Play
+                is PlaybackState.Paused -> PlaybackCommand.Resume
+                is PlaybackState.Playing -> null
+            }
+            PLAY_30_MINUTES -> if (state is PlaybackState.Idle) PlaybackCommand.PlayFor(30.minutes) else null
+            else -> return SessionError.ERROR_BAD_VALUE
+        }
+        if (command != null) {
+            dispatch(command)
+            if (failed) return SessionError.ERROR_UNKNOWN
+        }
+        return SessionResult.RESULT_SUCCESS
     }
 
     private fun dispatch(command: PlaybackCommand, abandonFocus: Boolean = true, naturalEnd: Boolean = false) {
@@ -285,11 +309,11 @@ class PlaybackService : MediaSessionService() {
                     if (!wakeLock.isHeld) wakeLock.acquire()
                     engine.play(
                         next.mix,
-                        if (previous is PlaybackState.Idle) clockSession.settings.fadeIn.inWholeMilliseconds else 50,
+                        if (previous is PlaybackState.Idle) clockSession.activeSettings.fadeIn.inWholeMilliseconds else 50,
                         deadline = clockSession.deadline?.inWholeMilliseconds,
-                        fadeOutMs = clockSession.settings.fadeOut.inWholeMilliseconds,
+                        fadeOutMs = clockSession.activeSettings.fadeOut.inWholeMilliseconds,
                         fadeFromSilence = previous is PlaybackState.Idle,
-                        sequentialFade = clockSession.settings.mode == SessionMode.SLEEP,
+                        sequentialFade = clockSession.activeSettings.mode == SessionMode.SLEEP,
                     ) { id ->
                         handler.post { if (engine.isCurrentRenderer(id)) audioFailure() }
                     }
@@ -320,7 +344,7 @@ class PlaybackService : MediaSessionService() {
         handler.removeCallbacks(tick)
         val playback = clockSession.state()
         val active = playback is PlaybackState.Playing || clockSession.hasCompletion ||
-            (playback is PlaybackState.Paused && clockSession.settings.endAtMinute != null) ||
+            (playback is PlaybackState.Paused && clockSession.activeSettings.endAtMinute != null) ||
             hasActiveBreak()
         handler.postDelayed(tick, if (active) 250 else 60_000)
     }
@@ -429,7 +453,7 @@ class PlaybackService : MediaSessionService() {
         adapter.refresh()
         val state = clockSession.state()
         mediaSession?.setSessionExtras(Bundle().apply {
-            putSettings(clockSession.settings)
+            putSettings(clockSession.activeSettings)
             putInt("focusToday", focusProgress.countToday(LocalDate.now().toString()))
             putLong("breakRemaining", focusProgress.breakRemaining(SystemClock.elapsedRealtime(), bootCount)?.inWholeMilliseconds ?: -1)
             putMix(clockSession.mix)
@@ -444,9 +468,6 @@ class PlaybackService : MediaSessionService() {
                     is PlaybackState.Playing -> state.remaining; is PlaybackState.Paused -> state.remaining; else -> null
                 }?.inWholeMilliseconds ?: -1
             )
-            putLong("duration", clockSession.settings.duration?.inWholeMilliseconds ?: 0)
-            putLong("fadeIn", clockSession.settings.fadeIn.inWholeMilliseconds)
-            putLong("fadeOut", clockSession.settings.fadeOut.inWholeMilliseconds)
             putBoolean("failed", failed)
         })
     }
@@ -534,6 +555,9 @@ class PlaybackService : MediaSessionService() {
     }
 
     companion object {
+        const val QUICK_PLAY = "com.rainfold.app.QUICK_PLAY"
+        const val PLAY_LAST = "playLast"
+        const val PLAY_30_MINUTES = "play30Minutes"
         const val SCENE = "com.rainfold.app.SCENE"
         const val UPDATE = "com.rainfold.app.UPDATE"
     }

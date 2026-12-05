@@ -109,4 +109,7 @@
     <string name="reminder_time">Reminder at %1$02d:%2$02d</string>
     <string name="reminder_hint">Off by default. One silent local reminder each day; Android may delay it. It never starts playback.</string>
     <string name="reminder_permission">Allow Rainfold notifications in Android settings to receive reminders.</string>
+    <string name="shortcut_play_last">Last scene</string>
+    <string name="shortcut_play_thirty">Play for 30 min</string>
+    <string name="shortcut_play_failed">Could not start playback from the shortcut.</string>
 </resources>

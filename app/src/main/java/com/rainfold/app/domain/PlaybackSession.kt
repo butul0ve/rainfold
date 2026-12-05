@@ -26,6 +26,9 @@ data class SessionSettings(
 sealed interface PlaybackCommand {
     data class Configure(val settings: SessionSettings) : PlaybackCommand
     data object Play : PlaybackCommand
+    data class PlayFor(val duration: Duration) : PlaybackCommand {
+        init { require(duration.isFinite() && duration > Duration.ZERO) }
+    }
     data object Pause : PlaybackCommand
     data object Resume : PlaybackCommand
     data object Stop : PlaybackCommand
@@ -44,6 +47,8 @@ class PlaybackSession(
         private set
     var settings: SessionSettings = SessionSettings()
         private set
+    private var sessionSettings: SessionSettings? = null
+    val activeSettings: SessionSettings get() = sessionSettings ?: settings
     private var status = Status.IDLE
     private var elapsed = Duration.ZERO
     private var startedAt = Duration.ZERO
@@ -56,7 +61,7 @@ class PlaybackSession(
 
     /** Absolute monotonic deadline, shared with the renderer without adding command setup time. */
     val deadline: Duration?
-        get() = if (status == Status.PLAYING) fixedDeadline ?: settings.duration?.let { startedAt + it - elapsed } else null
+        get() = if (status == Status.PLAYING) fixedDeadline ?: activeSettings.duration?.let { startedAt + it - elapsed } else null
 
     fun configure(settings: SessionSettings) {
         check(status == Status.IDLE)
@@ -68,12 +73,14 @@ class PlaybackSession(
     private fun state(at: Duration): PlaybackState {
         val played = elapsed + if (status == Status.PLAYING) at - startedAt else Duration.ZERO
         val remaining = fixedDeadline?.let { (it - at).coerceAtLeast(Duration.ZERO) }
-            ?: settings.duration?.let { (it - played).coerceAtLeast(Duration.ZERO) }
+            ?: activeSettings.duration?.let { (it - played).coerceAtLeast(Duration.ZERO) }
         if (status != Status.IDLE && remaining == Duration.ZERO &&
             (status == Status.PLAYING || fixedDeadline != null)) {
             status = Status.IDLE
-            completion = SessionCompletion(settings,
-                fixedDeadline ?: (startedAt + checkNotNull(settings.duration) - elapsed))
+            completion = SessionCompletion(activeSettings,
+                fixedDeadline ?: (startedAt + checkNotNull(activeSettings.duration) - elapsed))
+            sessionSettings = null
+            fixedDeadline = null
         }
         return when (status) {
             Status.IDLE -> PlaybackState.Idle
@@ -91,10 +98,12 @@ class PlaybackSession(
         when (command) {
             is PlaybackCommand.Configure -> if (status == Status.IDLE) configure(command.settings)
 
-            PlaybackCommand.Play -> if (status == Status.IDLE) {
+            PlaybackCommand.Play, is PlaybackCommand.PlayFor -> if (status == Status.IDLE) {
+                sessionSettings = if (command is PlaybackCommand.PlayFor)
+                    settings.copy(duration = command.duration, endAtMinute = null) else null
                 elapsed = Duration.ZERO
                 startedAt = at
-                fixedDeadline = settings.endAtMinute?.let { at + LocalSessionTime.until(it, wallNow()) }
+                fixedDeadline = activeSettings.endAtMinute?.let { at + LocalSessionTime.until(it, wallNow()) }
                 status = Status.PLAYING
             }
 
@@ -112,6 +121,7 @@ class PlaybackSession(
                 status = Status.IDLE
                 elapsed = Duration.ZERO
                 fixedDeadline = null
+                sessionSettings = null
             }
 
             is PlaybackCommand.UpdateMix -> mix = command.mix
