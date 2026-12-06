@@ -23,6 +23,9 @@ data class ReminderSettings(val enabled: Boolean = false, val minuteOfDay: Int =
 /** Inexact, local and silent. No exact-alarm access or network is needed. */
 class BedtimeReminder(private val context: Context) {
     private val preferences = context.getSharedPreferences("bedtime", Context.MODE_PRIVATE)
+    private val alarmManager get() = context.getSystemService(AlarmManager::class.java)
+    private val scheduleVersion get() = preferences.getLong(SCHEDULE_VERSION, 0L)
+
     val settings: ReminderSettings get() = ReminderSettings(preferences.getBoolean("enabled", false),
         preferences.getInt("minute", 22 * 60 + 30).coerceIn(0, 1439))
 
@@ -38,31 +41,71 @@ class BedtimeReminder(private val context: Context) {
     }
 
     fun ensureScheduled() {
-        if (settings.enabled && pendingIntent(PendingIntent.FLAG_NO_CREATE) == null) schedule()
+        val settings = settings
+        if (!settings.enabled) return
+
+        val hasPrimaryToken = pendingIntent(PRIMARY_ALARM, PendingIntent.FLAG_NO_CREATE) != null
+        val scheduledAt = preferences.getLong(SCHEDULED_AT, 0L)
+        if (!hasPrimaryToken && scheduledAt == 0L) {
+            schedule()
+            return
+        }
+
+        // A live token can outlast its alarm. Use a separate request to leave any queued primary intact.
+        val requestCode = if (hasPrimaryToken) RECOVERY_ALARM else PRIMARY_ALARM
+        val at = scheduledAt.takeIf { it != 0L } ?: nextTriggerAt(settings.minuteOfDay)
+        setAlarm(requestCode, at)
     }
 
-    private fun pendingIntent(flags: Int): PendingIntent? = PendingIntent.getBroadcast(
-        context, 0, Intent(context, BedtimeReminderReceiver::class.java).setAction(ACTION),
+    private fun pendingIntent(requestCode: Int, flags: Int): PendingIntent? = PendingIntent.getBroadcast(
+        context, requestCode, Intent(context, BedtimeReminderReceiver::class.java)
+            .setAction(ACTION)
+            .putExtra(SCHEDULE_VERSION, scheduleVersion),
         flags or PendingIntent.FLAG_IMMUTABLE,
     )
 
+    private fun setAlarm(requestCode: Int, at: Long) {
+        val pending = requireNotNull(pendingIntent(requestCode, PendingIntent.FLAG_UPDATE_CURRENT))
+        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+    }
+
+    private fun cancelAlarm(requestCode: Int) {
+        val pending = pendingIntent(requestCode, PendingIntent.FLAG_NO_CREATE) ?: return
+        alarmManager.cancel(pending)
+        pending.cancel()
+    }
+
+    private fun nextTriggerAt(minuteOfDay: Int): Long =
+        LocalSessionTime.next(minuteOfDay, ZonedDateTime.now()).toInstant().toEpochMilli()
+
     fun schedule() {
-        val alarm = context.getSystemService(AlarmManager::class.java)
+        cancelAlarm(PRIMARY_ALARM)
+        cancelAlarm(RECOVERY_ALARM)
         val settings = settings
+        val version = scheduleVersion + 1
         if (!settings.enabled) {
-            pendingIntent(PendingIntent.FLAG_NO_CREATE)?.let { pending ->
-                alarm.cancel(pending)
-                pending.cancel()
+            preferences.edit {
+                remove(SCHEDULED_AT)
+                putLong(SCHEDULE_VERSION, version)
             }
             return
         }
-        val pending = requireNotNull(pendingIntent(PendingIntent.FLAG_UPDATE_CURRENT))
-        val at = LocalSessionTime.next(settings.minuteOfDay, ZonedDateTime.now()).toInstant().toEpochMilli()
-        alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+        val at = nextTriggerAt(settings.minuteOfDay)
+        preferences.edit {
+            putLong(SCHEDULED_AT, at)
+            putLong(SCHEDULE_VERSION, version)
+        }
+        setAlarm(PRIMARY_ALARM, at)
     }
 
-    fun notifyIfEnabled() {
-        if (!settings.enabled) return
+    fun onAlarm(intent: Intent) {
+        // Both alarms can be dispatched before either broadcast is handled. Version 0 also accepts a legacy alarm.
+        if (!settings.enabled || intent.getLongExtra(SCHEDULE_VERSION, 0L) != scheduleVersion) return
+        schedule()
+        showNotification()
+    }
+
+    private fun showNotification() {
         val manager = context.getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         if (!manager.areNotificationsEnabled()) return
@@ -78,6 +121,10 @@ class BedtimeReminder(private val context: Context) {
     }
 
     companion object {
+        private const val PRIMARY_ALARM = 0
+        private const val RECOVERY_ALARM = 1
+        private const val SCHEDULED_AT = "scheduled_at"
+        private const val SCHEDULE_VERSION = "schedule_version"
         const val ACTION = "com.rainfold.app.BEDTIME"
         const val CHANNEL = "bedtime"
         const val NOTIFICATION_ID = 2001
@@ -87,7 +134,6 @@ class BedtimeReminder(private val context: Context) {
 class BedtimeReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val reminder = BedtimeReminder(context)
-        if (intent.action == BedtimeReminder.ACTION) reminder.notifyIfEnabled()
-        reminder.schedule()
+        if (intent.action == BedtimeReminder.ACTION) reminder.onAlarm(intent) else reminder.schedule()
     }
 }
