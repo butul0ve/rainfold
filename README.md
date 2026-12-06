@@ -19,6 +19,8 @@ Rainfold is an offline Android soundscape player for white, pink and brown noise
 
 ## Launcher shortcuts
 
+The Rainfold launcher icon shows a raindrop and two ripples in the Rainy Window palette. It adapts to the launcher’s icon shape and supports themed icons on compatible Android 13+ launchers.
+
 Touch and hold the Rainfold launcher icon. **Last scene** starts the current mix or resumes it if paused. **Play for 30 min** starts a one-off 30-minute session when idle without changing the saved timer or interrupting an existing session. Both use the same playback service as the app and then show the player.
 
 ## Language
