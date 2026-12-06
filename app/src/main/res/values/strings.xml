@@ -112,4 +112,9 @@
     <string name="shortcut_play_last">Last scene</string>
     <string name="shortcut_play_thirty">Play for 30 min</string>
     <string name="shortcut_play_failed">Could not start playback from the shortcut.</string>
+    <string name="player_options">Player options</string>
+    <string name="current_scene">Current scene</string>
+    <string name="player_mixer">Mix</string>
+    <string name="player_time_left">Time left</string>
+    <string name="player_clock">%1$d:%2$02d</string>
 </resources>

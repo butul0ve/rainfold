@@ -1,11 +1,13 @@
 package com.rainfold.app.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -16,7 +18,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -32,7 +37,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -41,7 +51,6 @@ import com.rainfold.app.R
 import com.rainfold.app.domain.SceneLibrary
 import com.rainfold.app.domain.ScenePurpose
 import com.rainfold.app.player.sceneTitle
-import com.rainfold.app.player.descriptionResource
 import androidx.compose.ui.platform.LocalContext
 import com.rainfold.app.domain.NoiseType
 import com.rainfold.app.domain.PlaybackState
@@ -53,7 +62,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun RainfoldScreen(
     state: PlaybackScreenState,
@@ -77,46 +86,112 @@ fun RainfoldScreen(
 ) {
     var menu by rememberSaveable { mutableStateOf(false) }
     var addSound by rememberSaveable { mutableStateOf(false) }
+    var mixer by rememberSaveable { mutableStateOf(false) }
     var scenes by rememberSaveable { mutableStateOf(false) }
     var saveScene by rememberSaveable { mutableStateOf(false) }
     var timer by rememberSaveable { mutableStateOf(false) }
     var languageDialog by rememberSaveable { mutableStateOf(false) }
     val selectedScene = state.library.selected
     val idle = state.playback is PlaybackState.Idle
-    RainfoldTheme(darkTheme = isSystemInDarkTheme(), amoled = state.amoled) {
-        val sleeping = (state.settings.mode == SessionMode.SLEEP ||
-            (state.settings.mode == SessionMode.CUSTOM && selectedScene?.purpose == ScenePurpose.SLEEP)) && state.playback is PlaybackState.Playing
-        val tint = if (state.settings.mode == SessionMode.FOCUS ||
-            (state.settings.mode == SessionMode.CUSTOM && selectedScene?.purpose == ScenePurpose.FOCUS)) MaterialTheme.colorScheme.tertiaryContainer
-            else MaterialTheme.colorScheme.primaryContainer
-        val backdrop = if (state.amoled) Modifier else Modifier.background(Brush.verticalGradient(listOf(
-            tint.copy(alpha = if (sleeping) 0.12f else 0.35f), MaterialTheme.colorScheme.surface,
-        )))
+    val atmosphere = SceneAtmosphere.forScene(selectedScene)
+    RainfoldTheme(atmosphere, state.amoled) {
         Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().then(backdrop).safeDrawingPadding()) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold)
+                    Box {
+                        IconButton(onClick = { menu = true }) {
+                            val color = MaterialTheme.colorScheme.onSurface
+                            val label = stringResource(R.string.player_options)
+                            Canvas(Modifier.size(24.dp).semantics { contentDescription = label }) {
+                                listOf(.25f, .5f, .75f).forEach { x ->
+                                    drawCircle(color, 1.8.dp.toPx(), Offset(size.width * x, center.y))
+                                }
+                            }
+                        }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.language_setting, currentLanguage.nativeName)) },
+                                onClick = { menu = false; languageDialog = true })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.amoled_theme)) },
+                                trailingIcon = { Switch(checked = state.amoled, onCheckedChange = null) },
+                                onClick = { menu = false; onAmoledToggle() })
+                        }
+                    }
+                }
                 Column(
-                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                        .padding(RainfoldTokens.size24),
-                    verticalArrangement = Arrangement.spacedBy(RainfoldTokens.size16),
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.displaySmall)
                     val sceneTitle = selectedScene?.let { LocalContext.current.sceneTitle(it) } ?: stringResource(R.string.custom_mix)
-                    Text(if (selectedScene != null && selectedScene.mix != state.mix) stringResource(R.string.scene_modified, sceneTitle) else sceneTitle,
-                        style = MaterialTheme.typography.headlineMedium)
-                    selectedScene?.let { Text(purposeLabel(it.purpose), style = MaterialTheme.typography.labelLarge) }
-                    selectedScene?.descriptionResource()?.let {
-                        Text(stringResource(it), style = MaterialTheme.typography.bodyMedium)
+                    val title = if (selectedScene != null && selectedScene.mix != state.mix)
+                        stringResource(R.string.scene_modified, sceneTitle) else sceneTitle
+                    val layers = buildList {
+                        if (!state.mix.noiseMuted) add(noiseLabel(state.mix.noiseType))
+                        if (state.mix.rainEnabled && !state.mix.rainMuted) add(stringResource(R.string.rain))
+                    }.joinToString("  ·  ")
+                    NightWindow(atmosphere, Modifier.fillMaxWidth().heightIn(min = 210.dp), state.amoled) {
+                        Column(Modifier.fillMaxWidth().heightIn(min = 210.dp).padding(20.dp),
+                            verticalArrangement = Arrangement.SpaceBetween) {
+                            Text(stringResource(R.string.current_scene), style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface)
+                            Column {
+                                Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                                if (layers.isNotEmpty()) Text(layers, style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                     }
-                    OutlinedButton(onClick = { scenes = true }, enabled = state.connected, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.scenes))
+                    val clock = when (val playback = state.playback) {
+                        is PlaybackState.Playing -> playback.remaining
+                        is PlaybackState.Paused -> playback.remaining
+                        PlaybackState.Idle -> null
                     }
-                    Text(stringResource(when (state.playback) {
-                        is PlaybackState.Playing -> R.string.playing
+                    if (clock != null) {
+                        val seconds = (clock.inWholeMilliseconds + 999) / 1000
+                        Text(stringResource(R.string.player_clock, seconds / 60, seconds % 60),
+                            style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
+                    }
+                    val status = when (state.playback) {
+                        is PlaybackState.Playing -> if (clock != null) R.string.player_time_left else R.string.playing
                         is PlaybackState.Paused -> R.string.paused
-                        else -> R.string.ready
-                    }))
-                    Text(sessionTimeLabel(state))
-                    SessionModeControls(state, onModeSelected, onPlaybackToggle, onStop)
+                        PlaybackState.Idle -> R.string.ready
+                    }
+                    Text(stringResource(status), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (idle && state.breakRemaining != null && state.settings.mode == SessionMode.FOCUS) {
+                        Text(sessionTimeLabel(state), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    if (state.sceneError) Text(stringResource(R.string.scene_library_error), color = MaterialTheme.colorScheme.error)
+                    if (state.audioFailed) Text(stringResource(R.string.audio_error), color = MaterialTheme.colorScheme.error)
+                }
+                Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) {
+                    PlayerTransport(state, onPlaybackToggle, onStop)
+                }
+                FlowRow(
+                    Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    val timerLabel = when {
+                        state.playback is PlaybackState.Playing || state.playback is PlaybackState.Paused -> stringResource(R.string.timer)
+                        else -> state.settings.endAtMinute?.let { stringResource(R.string.end_at_value, it / 60, it % 60) }
+                            ?: state.settings.duration?.let { stringResource(R.string.minutes_value, it.inWholeMinutes) }
+                            ?: stringResource(R.string.timer)
+                    }
+                    OutlinedButton(onClick = { timer = true }, enabled = state.connected,
+                        modifier = Modifier.heightIn(min = 48.dp)) { Text(timerLabel) }
+                    OutlinedButton(onClick = { mixer = true }, enabled = state.connected,
+                        modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.player_mixer)) }
+                    OutlinedButton(onClick = { scenes = true }, enabled = state.connected,
+                        modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.scenes)) }
+                }
+            }
+            if (mixer) ModalBottomSheet(onDismissRequest = { mixer = false }) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(stringResource(R.string.player_mixer), style = MaterialTheme.typography.headlineSmall)
                     LayerCard(noiseLabel(state.mix.noiseType), state.mix.noiseVolume, state.mix.noiseMuted,
                         state.connected, onVolumeChange, onNoiseMute) {
                         SettingPicker(stringResource(R.string.sound), noiseLabel(state.mix.noiseType),
@@ -130,35 +205,14 @@ fun RainfoldScreen(
                     if (state.mix.rainEnabled) {
                         LayerCard(stringResource(R.string.rain), state.mix.rainVolume, state.mix.rainMuted,
                             state.connected, onRainVolumeChange, onRainMute, onRemoveRain)
+                    } else {
+                        OutlinedButton(onClick = { mixer = false; addSound = true }, enabled = state.connected,
+                            modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.add_sound)) }
                     }
-                    OutlinedButton(onClick = { addSound = true }, enabled = state.connected && !state.mix.rainEnabled,
-                        modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.add_sound))
-                    }
-                    Box {
-                        TextButton(onClick = { menu = true }, enabled = state.connected && !idle) {
-                            Text(stringResource(R.string.session_actions))
-                        }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.stop_session)) },
-                                onClick = { menu = false; onStop() })
-                        }
-                    }
-                    OutlinedButton(onClick = { timer = true }, enabled = state.connected, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.timer))
-                    }
-                    OutlinedButton(onClick = { saveScene = true },
+                    OutlinedButton(onClick = { mixer = false; saveScene = true },
                         enabled = state.connected && state.library.custom.size < SceneLibrary.MAX_CUSTOM_SCENES,
                         modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.save_scene)) }
-                    FilterChip(selected = state.amoled, onClick = onAmoledToggle,
-                        label = { Text(stringResource(R.string.amoled_theme)) })
-                    OutlinedButton(onClick = { languageDialog = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.language_setting, currentLanguage.nativeName))
-                    }
-                    if (state.sceneError) Text(stringResource(R.string.scene_library_error), color = MaterialTheme.colorScheme.error)
-                    if (state.audioFailed) Text(stringResource(R.string.audio_error), color = MaterialTheme.colorScheme.error)
                 }
-                PlaybackButton(state, onPlaybackToggle, Modifier.padding(RainfoldTokens.size16))
             }
             if (languageSelectionRequired || languageDialog) {
                 LanguageDialog(currentLanguage, languageSelectionRequired,
@@ -175,7 +229,6 @@ fun RainfoldScreen(
                         verticalArrangement = Arrangement.spacedBy(RainfoldTokens.size16)) {
                         Text(stringResource(R.string.timer), style = MaterialTheme.typography.titleMedium)
                         if (!idle) Text(stringResource(R.string.settings_after_stop), style = MaterialTheme.typography.bodySmall)
-                        ModeTimerSettings(state, onConfigure, onReminderChanged)
                         SettingPicker(stringResource(R.string.timer),
                             state.settings.endAtMinute?.let { stringResource(R.string.end_at_value, it / 60, it % 60) }
                                 ?: state.settings.duration?.let { stringResource(R.string.minutes_value, it.inWholeMinutes) } ?: stringResource(R.string.no_timer),
@@ -190,12 +243,14 @@ fun RainfoldScreen(
                             state.connected && idle, listOf(0.seconds, 5.seconds, 10.seconds, 30.seconds, 60.seconds),
                             { stringResource(R.string.seconds_value, it.inWholeSeconds) },
                             { onConfigure(state.settings.copy(fadeOut = it)) })
+                        SessionModeControls(state, onModeSelected, onPlaybackToggle, onStop)
+                        ModeTimerSettings(state, onConfigure, onReminderChanged)
                     }
                     PlaybackButton(state, onPlaybackToggle, Modifier.padding(RainfoldTokens.size16))
                 }
             }
             if (addSound) {
-                ModalBottomSheet(onDismissRequest = { addSound = false }) {
+                ModalBottomSheet(onDismissRequest = { addSound = false; mixer = true }) {
                     Column(Modifier.fillMaxWidth()) {
                         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
                             .padding(RainfoldTokens.size24),
@@ -205,7 +260,7 @@ fun RainfoldScreen(
                             Text(stringResource(R.string.rain_description))
                             Text(stringResource(R.string.rain_credit), style = MaterialTheme.typography.bodySmall)
                             Text(stringResource(R.string.add_sound_hint), style = MaterialTheme.typography.bodySmall)
-                            Button(onClick = { onAddRain(); addSound = false }, enabled = state.connected,
+                            Button(onClick = { onAddRain(); addSound = false; mixer = true }, enabled = state.connected,
                                 modifier = Modifier.fillMaxWidth()) {
                                 Text(stringResource(R.string.add_rain))
                             }
@@ -215,6 +270,47 @@ fun RainfoldScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PlayerTransport(state: PlaybackScreenState, onToggle: () -> Unit, onStop: () -> Unit) {
+    val playing = state.playback is PlaybackState.Playing
+    val playbackLabel = stringResource(when (state.playback) {
+        is PlaybackState.Playing -> R.string.pause
+        is PlaybackState.Paused -> R.string.resume
+        PlaybackState.Idle -> R.string.play
+    })
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        val stopLabel = stringResource(R.string.stop_session)
+        val stopEnabled = state.connected && state.playback !is PlaybackState.Idle
+        IconButton(onClick = onStop, enabled = stopEnabled) {
+            val color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (stopEnabled) 1f else .38f)
+            Canvas(Modifier.size(20.dp).semantics { contentDescription = stopLabel }) {
+                drawRoundRect(color, Offset(size.width * .2f, size.height * .2f),
+                    Size(size.width * .6f, size.height * .6f),
+                    androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+            }
+        }
+        FilledIconButton(onClick = onToggle, enabled = state.connected, modifier = Modifier.size(66.dp)) {
+            val color = androidx.compose.material3.LocalContentColor.current
+            Canvas(Modifier.size(24.dp).semantics { contentDescription = playbackLabel }) {
+                if (playing) {
+                    drawRect(color, Offset(size.width * .22f, size.height * .18f),
+                        Size(size.width * .19f, size.height * .64f))
+                    drawRect(color, Offset(size.width * .59f, size.height * .18f),
+                        Size(size.width * .19f, size.height * .64f))
+                } else {
+                    drawPath(Path().apply {
+                        moveTo(size.width * .27f, size.height * .13f)
+                        lineTo(size.width * .85f, size.height * .5f)
+                        lineTo(size.width * .27f, size.height * .87f)
+                        close()
+                    }, color)
+                }
+            }
+        }
+        Box(Modifier.size(48.dp))
     }
 }
 

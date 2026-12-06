@@ -112,4 +112,9 @@
     <string name="shortcut_play_last">Последняя сцена</string>
     <string name="shortcut_play_thirty">Запустить на 30 минут</string>
     <string name="shortcut_play_failed">Не удалось запустить воспроизведение из ярлыка.</string>
+    <string name="player_options">Настройки плеера</string>
+    <string name="current_scene">Текущая сцена</string>
+    <string name="player_mixer">Микс</string>
+    <string name="player_time_left">До конца сеанса</string>
+    <string name="player_clock">%1$d:%2$02d</string>
 </resources>
