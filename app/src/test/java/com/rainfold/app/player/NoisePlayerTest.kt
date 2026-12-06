@@ -2,13 +2,13 @@ package com.rainfold.app.player
 
 import com.rainfold.app.domain.NoiseMix
 import com.rainfold.app.domain.NoiseType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
 
 class NoisePlayerTest {
     @Test

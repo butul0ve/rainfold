@@ -4,13 +4,13 @@ import com.rainfold.app.domain.MixPreferences
 import com.rainfold.app.domain.NoiseMix
 import com.rainfold.app.domain.NoiseType
 import com.rainfold.app.domain.SceneLibrary
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sqrt
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sqrt
 
 class CabinNoiseGeneratorTest {
     @Test

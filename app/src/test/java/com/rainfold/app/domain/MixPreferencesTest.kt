@@ -1,8 +1,8 @@
 package com.rainfold.app.domain
 
-import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import kotlin.time.Duration.Companion.seconds
 
 class MixPreferencesTest {
     @Test

@@ -1,11 +1,11 @@
 package com.rainfold.app.domain
 
-import java.time.ZonedDateTime
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.time.ZonedDateTime
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 class TimedSessionProgressTest {
     private var now = Duration.ZERO

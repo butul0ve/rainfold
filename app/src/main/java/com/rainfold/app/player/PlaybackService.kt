@@ -18,12 +18,12 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
+import androidx.core.content.edit
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
-import androidx.core.content.edit
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -35,6 +35,8 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.rainfold.app.MainActivity
 import com.rainfold.app.R
 import com.rainfold.app.domain.AudioFocusPolicy
+import com.rainfold.app.domain.FocusProgress
+import com.rainfold.app.domain.LocalSessionTime
 import com.rainfold.app.domain.MixPreferences
 import com.rainfold.app.domain.NoiseType
 import com.rainfold.app.domain.PlaybackCommand
@@ -42,17 +44,14 @@ import com.rainfold.app.domain.PlaybackSession
 import com.rainfold.app.domain.PlaybackState
 import com.rainfold.app.domain.SceneLibrary
 import com.rainfold.app.domain.ScenePurpose
-import com.rainfold.app.domain.SessionSettings
 import com.rainfold.app.domain.SessionMode
 import com.rainfold.app.domain.SessionPreferences
-import com.rainfold.app.domain.FocusProgress
-import com.rainfold.app.domain.LocalSessionTime
 import com.rainfold.app.dsp.CompletionCue
+import com.rainfold.app.dsp.PcmWave
+import com.rainfold.app.localization.LanguageSettings
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.util.UUID
-import com.rainfold.app.dsp.PcmWave
-import com.rainfold.app.localization.LanguageSettings
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 

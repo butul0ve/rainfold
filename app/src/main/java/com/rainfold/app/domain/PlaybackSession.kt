@@ -1,7 +1,7 @@
 package com.rainfold.app.domain
 
-import kotlin.time.Duration
 import java.time.ZonedDateTime
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
 /** Without a duration or end time the session is endless. Fades belong to the audio renderer. */

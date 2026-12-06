@@ -2,11 +2,11 @@ package com.rainfold.app.dsp
 
 import com.rainfold.app.domain.NoiseMix
 import com.rainfold.app.domain.NoiseType
-import kotlin.math.abs
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 class SoundLayersTest {
     private fun constant(value: Float) = object : NoiseGenerator {
