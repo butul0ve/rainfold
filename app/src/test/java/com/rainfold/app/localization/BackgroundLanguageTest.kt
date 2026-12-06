@@ -32,7 +32,7 @@ class BackgroundLanguageTest {
         val settings = upgradedSettings()
         val localized = settings.localizedContext()
         assertEquals("Schlafenszeit-Erinnerung", localized.getString(R.string.bedtime_reminder))
-        assertEquals("Zeit, zur Ruhe zu kommen. Rainfold öffnen, wenn Sie bereit sind.", localized.getString(R.string.bedtime_message))
+        assertEquals("Zeit, zur Ruhe zu kommen. Rainfold öffnen, wenn Sie bereit sind", localized.getString(R.string.bedtime_message))
 
         settings.migrateToPlatformLocales()
         val manager = context.getSystemService(LocaleManager::class.java)

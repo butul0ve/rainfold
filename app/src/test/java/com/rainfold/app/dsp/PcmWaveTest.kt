@@ -1,9 +1,9 @@
 package com.rainfold.app.dsp
 
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import org.junit.Assert.assertArrayEquals
 import org.junit.Test
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 class PcmWaveTest {
     private fun wave(): ByteArray = ByteBuffer.allocate(50).order(ByteOrder.LITTLE_ENDIAN).apply {

@@ -5,7 +5,6 @@ import com.rainfold.app.domain.NoiseMix
 import com.rainfold.app.domain.NoiseType
 import com.rainfold.app.domain.SceneLibrary
 import com.rainfold.app.domain.ScenePurpose
-import com.rainfold.app.domain.SoundScene
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject

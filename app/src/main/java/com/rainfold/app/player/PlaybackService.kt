@@ -18,12 +18,12 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
+import androidx.core.content.edit
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
-import androidx.core.content.edit
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -35,24 +35,24 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.rainfold.app.MainActivity
 import com.rainfold.app.R
 import com.rainfold.app.domain.AudioFocusPolicy
+import com.rainfold.app.domain.FocusProgress
+import com.rainfold.app.domain.LocalSessionTime
 import com.rainfold.app.domain.MixPreferences
+import com.rainfold.app.domain.NoiseMix
 import com.rainfold.app.domain.NoiseType
 import com.rainfold.app.domain.PlaybackCommand
 import com.rainfold.app.domain.PlaybackSession
 import com.rainfold.app.domain.PlaybackState
 import com.rainfold.app.domain.SceneLibrary
 import com.rainfold.app.domain.ScenePurpose
-import com.rainfold.app.domain.SessionSettings
 import com.rainfold.app.domain.SessionMode
 import com.rainfold.app.domain.SessionPreferences
-import com.rainfold.app.domain.FocusProgress
-import com.rainfold.app.domain.LocalSessionTime
 import com.rainfold.app.dsp.CompletionCue
+import com.rainfold.app.dsp.PcmWave
+import com.rainfold.app.localization.LanguageSettings
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.util.UUID
-import com.rainfold.app.dsp.PcmWave
-import com.rainfold.app.localization.LanguageSettings
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 
@@ -107,12 +107,12 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        clockSession.dispatch(PlaybackCommand.UpdateMix(MixPreferences.decode(preferences.all)))
+        library = SceneLibraryJson.decode(preferences.getString(SceneLibraryJson.KEY, null))
+        clockSession.dispatch(PlaybackCommand.UpdateMix(restoreMix()))
         clockSession.configure(SessionPreferences.decode(preferences.all))
         focusProgress = FocusProgress(preferences.getString("focusDay", "").orEmpty(),
             preferences.getInt("focusCount", 0).coerceAtLeast(0),
             preferences.getLong("breakDeadline", -1).takeIf { it >= 0 }, preferences.getInt("breakBoot", -1))
-        library = SceneLibraryJson.decode(preferences.getString(SceneLibraryJson.KEY, null))
         audioManager = getSystemService(AudioManager::class.java)
         wakeLock = getSystemService(PowerManager::class.java).newWakeLock(
             PowerManager.PARTIAL_WAKE_LOCK,
@@ -165,7 +165,10 @@ class PlaybackService : MediaSessionService() {
                     val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
                         .add(SessionCommand(UPDATE, Bundle.EMPTY))
                         .add(SessionCommand(SCENE, Bundle.EMPTY))
-                    if (controller.uid == applicationInfo.uid) commands.add(SessionCommand(QUICK_PLAY, Bundle.EMPTY))
+                    if (controller.uid == applicationInfo.uid) {
+                        commands.add(SessionCommand(QUICK_PLAY, Bundle.EMPTY))
+                        commands.add(SessionCommand(SEEK_SESSION, Bundle.EMPTY))
+                    }
                     return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                         .setAvailableSessionCommands(commands.build()).build()
                 }
@@ -177,6 +180,18 @@ class PlaybackService : MediaSessionService() {
                     if (customCommand.customAction == QUICK_PLAY) {
                         val code = if (controller.uid != applicationInfo.uid) SessionError.ERROR_PERMISSION_DENIED
                             else handleQuickPlay(args.getString("operation"))
+                        return Futures.immediateFuture(SessionResult(code))
+                    }
+                    if (customCommand.customAction == SEEK_SESSION) {
+                        val fraction = args.getFloat(SEEK_FRACTION, Float.NaN)
+                        val code = when {
+                            controller.uid != applicationInfo.uid -> SessionError.ERROR_PERMISSION_DENIED
+                            fraction !in 0f..1f -> SessionError.ERROR_BAD_VALUE
+                            else -> {
+                                dispatch(PlaybackCommand.Seek(fraction))
+                                SessionResult.RESULT_SUCCESS
+                            }
+                        }
                         return Futures.immediateFuture(SessionResult(code))
                     }
                     if (customCommand.customAction == SCENE) {
@@ -256,6 +271,10 @@ class PlaybackService : MediaSessionService() {
         try {
             val (previous, next) = clockSession.transition(command)
             val completion = clockSession.takeCompletion()
+            // A seek to the end can arrive after the deadline, before the service publishes Idle.
+            val seekStopped = command is PlaybackCommand.Seek && next is PlaybackState.Idle &&
+                (previous !is PlaybackState.Idle || (command.fraction == 1f && completion?.settings?.duration != null))
+            val stopping = command == PlaybackCommand.Stop || seekStopped
             val completed = completion?.settings
             val focusCompleted = completed?.mode == SessionMode.FOCUS && completed.duration != null
             if (focusCompleted) {
@@ -265,7 +284,7 @@ class PlaybackService : MediaSessionService() {
                     deadline.inWholeMilliseconds, checkNotNull(completed).breakDuration, bootCount)
                 saveProgress()
             }
-            if ((command == PlaybackCommand.Stop && !naturalEnd) ||
+            if ((stopping && !naturalEnd) ||
                 (command is PlaybackCommand.Configure && clockSession.settings.mode != SessionMode.FOCUS)) {
                 focusProgress = focusProgress.clearBreak()
                 saveProgress()
@@ -317,14 +336,16 @@ class PlaybackService : MediaSessionService() {
                     ) { id ->
                         handler.post { if (engine.isCurrentRenderer(id)) audioFailure() }
                     }
+                } else if (command is PlaybackCommand.Seek) {
+                    engine.updateDeadline(clockSession.deadline?.inWholeMilliseconds)
                 } else engine.update(next.mix)
             } else {
                 if (next is PlaybackState.Idle) focusPolicy.cancelResume()
-                if (playbackActive || cuePlaying || command == PlaybackCommand.Stop ||
+                if (playbackActive || cuePlaying || stopping ||
                     (command == PlaybackCommand.Pause && abandonFocus)
                 ) {
                     val cue = focusCompleted && completed.completionCue && hasFocus && playbackActive &&
-                        command != PlaybackCommand.Pause && (command != PlaybackCommand.Stop || naturalEnd) &&
+                        command != PlaybackCommand.Pause && (!stopping || naturalEnd) &&
                         SystemClock.elapsedRealtime() - checkNotNull(completion).deadline.inWholeMilliseconds <= 1000
                     if (cue) engine.playCompletionCue()
                     silenceAndRelease(abandonFocus || next is PlaybackState.Idle, if (cue) CompletionCue.DURATION_MS else 0)
@@ -429,15 +450,30 @@ class PlaybackService : MediaSessionService() {
         publish()
     }
 
-    private fun saveSettings() {
-        val edit = preferences.edit()
-        MixPreferences.encode(clockSession.mix).forEach { (key, value) ->
+    private fun restoreMix(): NoiseMix {
+        val savedMix = MixPreferences.decode(preferences.all)
+        if (preferences.getBoolean(CABIN_MIX_MIGRATED, false)) return savedMix
+        val restoredMix = library.restoreMix(savedMix)
+        preferences.edit {
+            if (restoredMix != savedMix) putMix(restoredMix)
+            putBoolean(CABIN_MIX_MIGRATED, true)
+        }
+        return restoredMix
+    }
+
+    private fun SharedPreferences.Editor.putMix(mix: NoiseMix) {
+        MixPreferences.encode(mix).forEach { (key, value) ->
             when (value) {
-                is String -> edit.putString(key, value)
-                is Float -> edit.putFloat(key, value)
-                is Boolean -> edit.putBoolean(key, value)
+                is String -> putString(key, value)
+                is Float -> putFloat(key, value)
+                is Boolean -> putBoolean(key, value)
             }
         }
+    }
+
+    private fun saveSettings() {
+        val edit = preferences.edit()
+        edit.putMix(clockSession.mix)
         SessionPreferences.encode(clockSession.settings).forEach { (key, value) ->
             when (value) {
                 is String -> edit.putString(key, value)
@@ -468,6 +504,7 @@ class PlaybackService : MediaSessionService() {
                     is PlaybackState.Playing -> state.remaining; is PlaybackState.Paused -> state.remaining; else -> null
                 }?.inWholeMilliseconds ?: -1
             )
+            putLong("timedSessionLength", clockSession.timedSessionLength?.inWholeMilliseconds ?: -1)
             putBoolean("failed", failed)
         })
     }
@@ -505,6 +542,7 @@ class PlaybackService : MediaSessionService() {
                     NoiseType.WHITE -> R.string.white_noise
                     NoiseType.PINK -> R.string.pink_noise
                     NoiseType.BROWN -> R.string.brown_noise
+                    NoiseType.CABIN -> R.string.cabin_noise
                 }
             )
             val mixTitle = if (clockSession.mix.rainEnabled) {
@@ -555,7 +593,10 @@ class PlaybackService : MediaSessionService() {
     }
 
     companion object {
+        private const val CABIN_MIX_MIGRATED = "cabinMixMigrated"
         const val QUICK_PLAY = "com.rainfold.app.QUICK_PLAY"
+        const val SEEK_SESSION = "com.rainfold.app.SEEK_SESSION"
+        const val SEEK_FRACTION = "fraction"
         const val PLAY_LAST = "playLast"
         const val PLAY_30_MINUTES = "play30Minutes"
         const val SCENE = "com.rainfold.app.SCENE"

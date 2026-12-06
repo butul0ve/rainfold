@@ -1,11 +1,11 @@
 package com.rainfold.app.ui
 
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -16,7 +16,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -36,8 +35,8 @@ import com.rainfold.app.R
 import com.rainfold.app.domain.SceneLibrary
 import com.rainfold.app.domain.ScenePurpose
 import com.rainfold.app.domain.SoundScene
-import com.rainfold.app.player.sceneTitle
 import com.rainfold.app.player.descriptionResource
+import com.rainfold.app.player.sceneTitle
 
 class SceneActions(
     val select: (String, Boolean) -> Unit,
@@ -57,7 +56,7 @@ internal fun SceneBrowser(
     onPlaybackToggle: () -> Unit,
 ) {
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ExpandedRainfoldSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth()) {
             LazyColumn(Modifier.weight(1f, fill = false).padding(horizontal = RainfoldTokens.size24),
                 verticalArrangement = Arrangement.spacedBy(RainfoldTokens.size16)) {

@@ -20,6 +20,12 @@ data class SceneLibrary(
     val scenes: List<SoundScene> get() = builtIns + custom
     val selected: SoundScene? get() = scenes.find { it.id == selectedId }
 
+    /** Upgrade only the old, untouched airplane preset; keep edited mixes and saved copies. */
+    fun restoreMix(mix: NoiseMix): NoiseMix =
+        if (selectedId == "builtin:airplane-cabin" && mix == NoiseMix(NoiseType.WHITE, 0.35f)) {
+            selected?.mix ?: mix
+        } else mix
+
     fun select(id: String): SceneLibrary {
         require(scenes.any { it.id == id })
         return copy(selectedId = id)
@@ -62,7 +68,7 @@ data class SceneLibrary(
             SoundScene("builtin:cozy-storm", "Cozy Storm",
                 NoiseMix(NoiseType.BROWN, 0.5f, true, 0.6f), ScenePurpose.SLEEP),
             SoundScene("builtin:airplane-cabin", "Airplane Cabin",
-                NoiseMix(NoiseType.WHITE, 0.35f), ScenePurpose.FOCUS),
+                NoiseMix(NoiseType.CABIN, 0.5f), ScenePurpose.FOCUS),
         )
 
         private fun checkedName(name: String): String = name.trim().also {

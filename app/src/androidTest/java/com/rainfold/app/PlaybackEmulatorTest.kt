@@ -2,10 +2,9 @@ package com.rainfold.app
 
 import android.app.Notification
 import android.app.NotificationManager
-import android.media.session.MediaController as SystemMediaController
-import android.media.session.MediaSession
 import android.content.ComponentName
 import android.content.Intent
+import android.media.session.MediaSession
 import android.os.Bundle
 import android.os.Looper
 import android.os.ParcelFileDescriptor
@@ -19,16 +18,19 @@ import androidx.media3.session.SessionToken
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.rainfold.app.player.PlaybackService
-import java.util.concurrent.Callable
-import java.util.concurrent.FutureTask
-import java.util.concurrent.TimeUnit
-import org.junit.After
-import org.junit.Assert.*
-import org.junit.Assume.assumeTrue
 import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.Callable
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import android.media.session.MediaController as SystemMediaController
 
 @RunWith(AndroidJUnit4::class)
 class PlaybackEmulatorTest {

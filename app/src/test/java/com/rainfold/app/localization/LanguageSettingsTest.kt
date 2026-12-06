@@ -9,10 +9,10 @@ import android.os.Build
 import android.os.Bundle
 import android.os.LocaleList
 import android.os.Looper
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.session.MediaSession
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaSession
 import com.rainfold.app.MainActivity
 import com.rainfold.app.R
 import com.rainfold.app.domain.PlaybackCommand
@@ -22,8 +22,6 @@ import com.rainfold.app.domain.SceneLibrary
 import com.rainfold.app.domain.SessionSettings
 import com.rainfold.app.player.PlaybackService
 import com.rainfold.app.player.sceneTitle
-import java.util.Locale
-import kotlin.time.Duration.Companion.minutes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -35,6 +33,8 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
+import java.util.Locale
+import kotlin.time.Duration.Companion.minutes
 
 @UnstableApi
 @RunWith(RobolectricTestRunner::class)

@@ -1,8 +1,9 @@
 package com.rainfold.app.player
 
 import android.app.Service
-import android.content.Intent
 import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -12,19 +13,17 @@ import android.provider.Settings
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
 import com.rainfold.app.domain.NoiseMix
 import com.rainfold.app.domain.NoiseType
 import com.rainfold.app.domain.PlaybackCommand
+import com.rainfold.app.domain.PlaybackSession
+import com.rainfold.app.domain.PlaybackState
 import com.rainfold.app.domain.SceneLibrary
 import com.rainfold.app.domain.ScenePurpose
 import com.rainfold.app.domain.SessionSettings
-import com.rainfold.app.domain.PlaybackSession
-import kotlin.time.Duration.Companion.minutes
-import com.rainfold.app.domain.PlaybackState
-import java.time.Duration
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -36,6 +35,11 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
+import java.time.Duration
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration.Companion.minutes
 
 @UnstableApi
 @RunWith(RobolectricTestRunner::class)
@@ -319,6 +323,98 @@ class PlaybackServiceTest {
             assertEquals(15.minutes, clock.settings.duration)
         } finally {
             controller.destroy()
+        }
+    }
+
+    @Test
+    fun `cabin migration preserves deliberate white noise edits on later starts`() {
+        val legacyMix = NoiseMix(NoiseType.WHITE, 0.35f)
+        val library = SceneLibrary().select("builtin:airplane-cabin")
+        val preferences = RuntimeEnvironment.getApplication().getSharedPreferences("playback", Context.MODE_PRIVATE)
+        preferences.edit().putString(SceneLibraryJson.KEY, SceneLibraryJson.encode(library))
+            .putString("noise", legacyMix.noiseType.name).putFloat("volume", legacyMix.noiseVolume).apply()
+
+        val first = Robolectric.buildService(PlaybackService::class.java).create()
+        val service = first.get()
+        val session = service.onGetSessionForTest()
+        val connection = MediaController.Builder(service, session.token).buildAsync()
+        val looper = shadowOf(Looper.getMainLooper())
+        try {
+            looper.idle()
+            val controller = connection.get(5, TimeUnit.SECONDS)
+            assertEquals(library.selected!!.mix, controller.sessionExtras.readMix())
+            val result = controller.sendCustomCommand(SessionCommand(PlaybackService.UPDATE, Bundle.EMPTY), Bundle().apply {
+                putMix(legacyMix)
+            })
+            looper.idle()
+            assertEquals(SessionResult.RESULT_SUCCESS, result.get(5, TimeUnit.SECONDS).resultCode)
+            assertEquals(legacyMix, controller.sessionExtras.readMix())
+        } finally {
+            MediaController.releaseFuture(connection)
+            first.destroy()
+        }
+
+        val restarted = Robolectric.buildService(PlaybackService::class.java).create()
+        try {
+            assertEquals(legacyMix, restarted.get().onGetSessionForTest().sessionExtras.readMix())
+        } finally {
+            restarted.destroy()
+        }
+    }
+
+    @Test
+    fun `seeking reuses the output and seeking to end releases a session paused by audio focus loss`() {
+        val serviceController = Robolectric.buildService(PlaybackService::class.java).create()
+        val service = serviceController.get()
+        val output = BlockingOutput()
+        val creations = AtomicInteger()
+        val engine = NoisePlayer({ creations.incrementAndGet(); output }, SystemClock::elapsedRealtime, {}, {}, { FloatArray(48_000) })
+        ReflectionHelpers.setField(service, "engine\$delegate", lazyOf(engine))
+        val session = service.onGetSessionForTest()
+        val clock = ReflectionHelpers.getField<PlaybackSession>(service, "clockSession")
+        val connection = MediaController.Builder(service, session.token).buildAsync()
+        val mainLooper = shadowOf(Looper.getMainLooper())
+        try {
+            mainLooper.idle()
+            val controller = connection.get(5, TimeUnit.SECONDS)
+            val seekCommand = SessionCommand(PlaybackService.SEEK_SESSION, Bundle.EMPTY)
+            fun seek(fraction: Float): Int {
+                val result = controller.sendCustomCommand(seekCommand, Bundle().apply {
+                    putFloat(PlaybackService.SEEK_FRACTION, fraction)
+                })
+                mainLooper.idle()
+                return result.get(5, TimeUnit.SECONDS).resultCode
+            }
+
+            clock.configure(SessionSettings(duration = 30.minutes))
+            session.player.play()
+            assertTrue(output.writes.poll(5, TimeUnit.SECONDS) != null)
+            assertEquals(SessionError.ERROR_BAD_VALUE, seek(Float.NaN))
+            assertEquals(SessionResult.RESULT_SUCCESS, seek(.5f))
+            assertEquals(15.minutes.inWholeMilliseconds, controller.sessionExtras.getLong("remaining"))
+            assertEquals(30.minutes.inWholeMilliseconds, controller.sessionExtras.getLong("timedSessionLength"))
+            assertEquals(1, creations.get())
+
+            val audioManager = shadowOf(service.getSystemService(AudioManager::class.java))
+            val focusRequest = audioManager.lastAudioFocusRequest
+            focusRequest.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+            mainLooper.idleFor(Duration.ofMillis(200))
+            assertEquals(1, output.releases.get())
+            assertTrue(ReflectionHelpers.getField<Boolean>(service, "focusRequested"))
+            assertEquals(SessionResult.RESULT_SUCCESS, seek(.75f))
+            assertEquals("paused", controller.sessionExtras.getString("status"))
+            assertEquals(7.5.minutes.inWholeMilliseconds, controller.sessionExtras.getLong("remaining"))
+            assertEquals(1, creations.get())
+
+            assertEquals(SessionResult.RESULT_SUCCESS, seek(1f))
+            assertEquals("idle", controller.sessionExtras.getString("status"))
+            mainLooper.idleFor(Duration.ofMillis(200))
+            assertEquals(focusRequest.audioFocusRequest, audioManager.lastAbandonedAudioFocusRequest)
+            assertFalse(ReflectionHelpers.getField<Boolean>(service, "focusRequested"))
+            assertTrue(shadowOf(service).isStoppedBySelf)
+        } finally {
+            MediaController.releaseFuture(connection)
+            serviceController.destroy()
         }
     }
 

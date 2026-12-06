@@ -9,26 +9,26 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
-import androidx.media3.session.SessionToken
 import androidx.media3.session.SessionResult
+import androidx.media3.session.SessionToken
 import com.rainfold.app.domain.NoiseMix
 import com.rainfold.app.domain.NoiseType
 import com.rainfold.app.domain.PlaybackState
 import com.rainfold.app.domain.SceneLibrary
 import com.rainfold.app.domain.ScenePurpose
-import com.rainfold.app.domain.SessionSettings
 import com.rainfold.app.domain.SessionMode
+import com.rainfold.app.domain.SessionSettings
 import com.rainfold.app.domain.defaults
+import com.rainfold.app.player.PlaybackService
+import com.rainfold.app.player.SceneLibraryJson
 import com.rainfold.app.player.putSettings
+import com.rainfold.app.player.readMix
 import com.rainfold.app.player.readSettings
 import com.rainfold.app.reminders.BedtimeReminder
 import com.rainfold.app.reminders.ReminderSettings
-import kotlin.time.Duration
-import com.rainfold.app.player.SceneLibraryJson
-import com.rainfold.app.player.readMix
-import com.rainfold.app.player.PlaybackService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 data class PlaybackScreenState(
@@ -43,6 +43,7 @@ data class PlaybackScreenState(
     val focusToday: Int = 0,
     val breakRemaining: Duration? = null,
     val reminder: ReminderSettings = ReminderSettings(),
+    val timedSessionLength: Duration? = null,
 )
 
 @UnstableApi
@@ -90,7 +91,8 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             sceneError = mutableState.value.sceneError, amoled = mutableState.value.amoled,
             focusToday = extras.getInt("focusToday"),
             breakRemaining = extras.getLong("breakRemaining", -1).takeIf { it >= 0 }?.milliseconds,
-            reminder = bedtime.settings)
+            reminder = bedtime.settings,
+            timedSessionLength = extras.getLong("timedSessionLength", -1).takeIf { it > 0 }?.milliseconds)
     }
 
     fun toggleAmoled() {
@@ -103,6 +105,11 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         controller?.let { if (state.value.playback is PlaybackState.Playing) it.pause() else it.play() }
     }
     fun stop() { controller?.stop() }
+    fun seekSession(fraction: Float) {
+        controller?.sendCustomCommand(SessionCommand(PlaybackService.SEEK_SESSION, Bundle.EMPTY), Bundle().apply {
+            putFloat(PlaybackService.SEEK_FRACTION, fraction)
+        })
+    }
     fun selectNoise(type: NoiseType) = send(Bundle().apply { putString("noise", type.name) })
     fun setVolume(volume: Float) = send(Bundle().apply { putFloat("volume", volume.coerceIn(0f, 1f)) })
     fun setRainVolume(volume: Float) = send(Bundle().apply { putFloat("rainVolume", volume.coerceIn(0f, 1f)) })
