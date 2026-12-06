@@ -468,6 +468,7 @@ class PlaybackService : MediaSessionService() {
                     is PlaybackState.Playing -> state.remaining; is PlaybackState.Paused -> state.remaining; else -> null
                 }?.inWholeMilliseconds ?: -1
             )
+            putLong("timedSessionLength", clockSession.timedSessionLength?.inWholeMilliseconds ?: -1)
             putBoolean("failed", failed)
         })
     }

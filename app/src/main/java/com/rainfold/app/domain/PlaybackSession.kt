@@ -53,6 +53,11 @@ class PlaybackSession(
     private var elapsed = Duration.ZERO
     private var startedAt = Duration.ZERO
     private var fixedDeadline: Duration? = null
+    private var startedWithLength: Duration? = null
+
+    /** Initial countdown length for UI progress; fixed-end sessions use the resolved deadline. */
+    val timedSessionLength: Duration?
+        get() = if (status == Status.IDLE) null else startedWithLength
     private var completion: SessionCompletion? = null
     val hasCompletion: Boolean get() = completion != null
 
@@ -104,6 +109,7 @@ class PlaybackSession(
                 elapsed = Duration.ZERO
                 startedAt = at
                 fixedDeadline = activeSettings.endAtMinute?.let { at + LocalSessionTime.until(it, wallNow()) }
+                startedWithLength = fixedDeadline?.minus(at) ?: activeSettings.duration
                 status = Status.PLAYING
             }
 

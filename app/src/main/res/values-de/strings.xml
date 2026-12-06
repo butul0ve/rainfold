@@ -119,4 +119,7 @@
     <string name="player_mixer">Mix</string>
     <string name="player_time_left">Verbleibende Zeit</string>
     <string name="player_clock">%1$d:%2$02d</string>
+    <string name="player_clock_hours">%1$d:%2$02d:%3$02d</string>
+    <string name="player_session_progress">Sitzungsfortschritt</string>
+    <string name="player_tab">Player</string>
 </resources>

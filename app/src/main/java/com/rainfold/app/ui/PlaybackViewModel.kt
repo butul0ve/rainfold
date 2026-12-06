@@ -43,6 +43,7 @@ data class PlaybackScreenState(
     val focusToday: Int = 0,
     val breakRemaining: Duration? = null,
     val reminder: ReminderSettings = ReminderSettings(),
+    val timedSessionLength: Duration? = null,
 )
 
 @UnstableApi
@@ -90,7 +91,8 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
             sceneError = mutableState.value.sceneError, amoled = mutableState.value.amoled,
             focusToday = extras.getInt("focusToday"),
             breakRemaining = extras.getLong("breakRemaining", -1).takeIf { it >= 0 }?.milliseconds,
-            reminder = bedtime.settings)
+            reminder = bedtime.settings,
+            timedSessionLength = extras.getLong("timedSessionLength", -1).takeIf { it > 0 }?.milliseconds)
     }
 
     fun toggleAmoled() {

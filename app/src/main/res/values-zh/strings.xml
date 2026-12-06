@@ -119,4 +119,7 @@
     <string name="player_mixer">混音</string>
     <string name="player_time_left">剩余时间</string>
     <string name="player_clock">%1$d:%2$02d</string>
+    <string name="player_clock_hours">%1$d:%2$02d:%3$02d</string>
+    <string name="player_session_progress">会话进度</string>
+    <string name="player_tab">播放器</string>
 </resources>

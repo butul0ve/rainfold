@@ -42,3 +42,11 @@ data class PlaybackSnapshot(
     val playback: PlaybackState = PlaybackState.Idle,
     val audioFailed: Boolean = false,
 )
+
+/** Elapsed fraction of a timed session, not a seek position in the looping audio. */
+internal fun timedSessionProgress(total: Duration?, remaining: Duration?): Float? {
+    if (total == null || !total.isFinite() || total <= Duration.ZERO || remaining == null || !remaining.isFinite()) {
+        return null
+    }
+    return (1.0 - remaining / total).toFloat().coerceIn(0f, 1f)
+}
