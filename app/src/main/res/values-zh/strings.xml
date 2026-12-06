@@ -112,4 +112,9 @@
     <string name="shortcut_play_last">上次场景</string>
     <string name="shortcut_play_thirty">播放 30 分钟</string>
     <string name="shortcut_play_failed">无法通过快捷方式开始播放。</string>
+    <string name="player_options">播放器设置</string>
+    <string name="current_scene">当前场景</string>
+    <string name="player_mixer">混音</string>
+    <string name="player_time_left">剩余时间</string>
+    <string name="player_clock">%1$d:%2$02d</string>
 </resources>
