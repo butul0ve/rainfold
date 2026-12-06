@@ -23,6 +23,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.time.ZonedDateTime
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [26, 35])
@@ -89,7 +90,7 @@ class BedtimeReminderTest {
     }
 
     @Test
-    fun `opening app restores enabled reminder when its pending intent is missing`() {
+    fun `opening app schedules the next reminder when only stale schedule metadata remains`() {
         val settings = ReminderSettings(true)
         BedtimeReminder(context).configure(settings)
         val manager = context.getSystemService(AlarmManager::class.java)
@@ -97,9 +98,14 @@ class BedtimeReminderTest {
         val pending = requireNotNull(alarms.scheduledAlarms.single().operation)
         manager.cancel(pending)
         pending.cancel()
+        val now = ZonedDateTime.now()
+        context.getSharedPreferences("bedtime", Context.MODE_PRIVATE).edit {
+            putLong("scheduled_at", now.minusDays(3).toInstant().toEpochMilli())
+        }
 
-        PlaybackViewModel(context)
-        assertEquals(1, alarms.scheduledAlarms.size)
+        val viewModel = PlaybackViewModel(context)
+        assertEquals(settings, viewModel.state.value.reminder)
+        assertTrue(alarms.scheduledAlarms.single().triggerAtMs > now.toInstant().toEpochMilli())
     }
 
     @Test

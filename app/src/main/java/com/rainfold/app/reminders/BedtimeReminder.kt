@@ -44,15 +44,17 @@ class BedtimeReminder(private val context: Context) {
         val settings = settings
         if (!settings.enabled) return
 
-        val hasPrimaryToken = pendingIntent(PRIMARY_ALARM, PendingIntent.FLAG_NO_CREATE) != null
-        val scheduledAt = preferences.getLong(SCHEDULED_AT, 0L)
-        if (!hasPrimaryToken && scheduledAt == 0L) {
-            schedule()
-            return
+        // A live token can outlast its alarm. Use the other request to leave a queued alarm intact.
+        val requestCode = when {
+            pendingIntent(PRIMARY_ALARM, PendingIntent.FLAG_NO_CREATE) != null -> RECOVERY_ALARM
+            pendingIntent(RECOVERY_ALARM, PendingIntent.FLAG_NO_CREATE) != null -> PRIMARY_ALARM
+            else -> {
+                // Schedule metadata can survive a backup restore without any alarm tokens.
+                schedule()
+                return
+            }
         }
-
-        // A live token can outlast its alarm. Use a separate request to leave any queued primary intact.
-        val requestCode = if (hasPrimaryToken) RECOVERY_ALARM else PRIMARY_ALARM
+        val scheduledAt = preferences.getLong(SCHEDULED_AT, 0L)
         val at = scheduledAt.takeIf { it != 0L } ?: nextTriggerAt(settings.minuteOfDay)
         setAlarm(requestCode, at)
     }
