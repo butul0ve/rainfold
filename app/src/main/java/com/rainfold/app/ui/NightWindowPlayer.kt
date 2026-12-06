@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -97,39 +98,13 @@ internal fun NightWindowPlayer(
     val seekableProgress = progress?.takeIf { state.connected && state.settings.duration != null }
     var pendingSeek by remember(seekableProgress != null, state.timedSessionLength) { mutableStateOf<Float?>(null) }
     val previewRemaining = pendingSeek?.let { state.timedSessionLength?.times(1.0 - it) }
-    Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+        val compactHeight = maxHeight < 320.dp + 64.dp * (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)
         Column(Modifier.widthIn(max = 520.dp).fillMaxSize()) {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(R.string.app_name).lowercase(),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-                Box {
-                    val optionsLabel = stringResource(R.string.player_options)
-                    IconButton(onClick = { onOptions(true) }) {
-                        Canvas(Modifier.size(24.dp).semantics { contentDescription = optionsLabel }) {
-                            listOf(.25f, .5f, .75f).forEach { x ->
-                                drawCircle(colors.onSurface, 1.8.dp.toPx(), Offset(size.width * x, center.y))
-                            }
-                        }
-                    }
-                    DropdownMenu(expanded = optionsOpen, onDismissRequest = { onOptions(false) }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.language_setting, currentLanguage.nativeName)) },
-                            onClick = { onOptions(false); onLanguage() },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.amoled_theme)) },
-                            trailingIcon = { Switch(checked = state.amoled, onCheckedChange = null) },
-                            onClick = { onOptions(false); onAmoled() },
-                        )
-                    }
-                }
+            if (compactHeight) {
+                PlayerTransport(state, onToggle, onStop)
+            } else {
+                PlayerHeader(currentLanguage, state.amoled, optionsOpen, onOptions, onLanguage, onAmoled)
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val artHeight = ((maxWidth - 36.dp) * .86f).coerceIn(200.dp, 320.dp)
@@ -139,6 +114,10 @@ internal fun NightWindowPlayer(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
                 ) {
+                    if (compactHeight) {
+                        PlayerHeader(currentLanguage, state.amoled, optionsOpen, onOptions, onLanguage, onAmoled)
+                        PlayerSettings(state, onTimer, onMix)
+                    }
                     NightWindow(atmosphere, Modifier.fillMaxWidth(), state.amoled) {
                         Column(
                             Modifier.fillMaxWidth().heightIn(min = artHeight).padding(20.dp),
@@ -183,21 +162,6 @@ internal fun NightWindowPlayer(
                         }
                     }
                     SessionReadout(state, previewRemaining ?: remaining)
-                    PlayerTransport(state, onToggle, onStop)
-                    FlowRow(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        val timerLabel = state.settings.endAtMinute?.let {
-                            stringResource(R.string.end_at_value, it / 60, it % 60)
-                        } ?: state.settings.duration?.let {
-                            stringResource(R.string.minutes_value, it.inWholeMinutes)
-                        } ?: stringResource(R.string.timer)
-                        val timerDescription = stringResource(R.string.timer)
-                        PlayerPill(timerLabel, PlayerIcon.Timer, onTimer, state.connected, timerDescription)
-                        PlayerPill(stringResource(R.string.player_mixer), PlayerIcon.Mix, onMix, state.connected)
-                    }
                     if (state.sceneError) Text(
                         stringResource(R.string.scene_library_error), color = colors.error,
                         textAlign = TextAlign.Center,
@@ -207,6 +171,11 @@ internal fun NightWindowPlayer(
                         textAlign = TextAlign.Center,
                     )
                 }
+            }
+            if (!compactHeight) {
+                PlayerTransport(state, onToggle, onStop)
+                PlayerSettings(state, onTimer, onMix,
+                    Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 12.dp))
             }
             HorizontalDivider(Modifier.padding(horizontal = 18.dp), color = colors.outlineVariant)
             Row(Modifier.fillMaxWidth().selectableGroup()) {
@@ -220,6 +189,74 @@ internal fun NightWindowPlayer(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun PlayerHeader(
+    currentLanguage: AppLanguage,
+    amoled: Boolean,
+    optionsOpen: Boolean,
+    onOptions: (Boolean) -> Unit,
+    onLanguage: () -> Unit,
+    onAmoled: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(R.string.app_name).lowercase(),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+        )
+        Box {
+            val optionsLabel = stringResource(R.string.player_options)
+            IconButton(onClick = { onOptions(true) }) {
+                Canvas(Modifier.size(24.dp).semantics { contentDescription = optionsLabel }) {
+                    listOf(.25f, .5f, .75f).forEach { x ->
+                        drawCircle(colors.onSurface, 1.8.dp.toPx(), Offset(size.width * x, center.y))
+                    }
+                }
+            }
+            DropdownMenu(expanded = optionsOpen, onDismissRequest = { onOptions(false) }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.language_setting, currentLanguage.nativeName)) },
+                    onClick = { onOptions(false); onLanguage() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.amoled_theme)) },
+                    trailingIcon = { Switch(checked = amoled, onCheckedChange = null) },
+                    onClick = { onOptions(false); onAmoled() },
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PlayerSettings(
+    state: PlaybackScreenState,
+    onTimer: () -> Unit,
+    onMix: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    FlowRow(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        val timerLabel = state.settings.endAtMinute?.let {
+            stringResource(R.string.end_at_value, it / 60, it % 60)
+        } ?: state.settings.duration?.let {
+            stringResource(R.string.minutes_value, it.inWholeMinutes)
+        } ?: stringResource(R.string.timer)
+        val timerDescription = stringResource(R.string.timer)
+        PlayerPill(timerLabel, PlayerIcon.Timer, onTimer, state.connected, timerDescription)
+        PlayerPill(stringResource(R.string.player_mixer), PlayerIcon.Mix, onMix, state.connected)
     }
 }
 
@@ -286,7 +323,11 @@ private fun PlayerTransport(state: PlaybackScreenState, onToggle: () -> Unit, on
         is PlaybackState.Paused -> R.string.resume
         PlaybackState.Idle -> R.string.play
     })
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
+    ) {
         val stopLabel = stringResource(R.string.stop_session)
         FilledTonalIconButton(onClick = onStop, enabled = state.connected && state.playback !is PlaybackState.Idle) {
             PlayerGlyph(PlayerIcon.Stop, label = stopLabel)
