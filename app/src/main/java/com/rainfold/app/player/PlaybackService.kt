@@ -107,12 +107,12 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        clockSession.dispatch(PlaybackCommand.UpdateMix(MixPreferences.decode(preferences.all)))
+        library = SceneLibraryJson.decode(preferences.getString(SceneLibraryJson.KEY, null))
+        clockSession.dispatch(PlaybackCommand.UpdateMix(library.restoreMix(MixPreferences.decode(preferences.all))))
         clockSession.configure(SessionPreferences.decode(preferences.all))
         focusProgress = FocusProgress(preferences.getString("focusDay", "").orEmpty(),
             preferences.getInt("focusCount", 0).coerceAtLeast(0),
             preferences.getLong("breakDeadline", -1).takeIf { it >= 0 }, preferences.getInt("breakBoot", -1))
-        library = SceneLibraryJson.decode(preferences.getString(SceneLibraryJson.KEY, null))
         audioManager = getSystemService(AudioManager::class.java)
         wakeLock = getSystemService(PowerManager::class.java).newWakeLock(
             PowerManager.PARTIAL_WAKE_LOCK,
@@ -505,6 +505,7 @@ class PlaybackService : MediaSessionService() {
                     NoiseType.WHITE -> R.string.white_noise
                     NoiseType.PINK -> R.string.pink_noise
                     NoiseType.BROWN -> R.string.brown_noise
+                    NoiseType.CABIN -> R.string.cabin_noise
                 }
             )
             val mixTitle = if (clockSession.mix.rainEnabled) {

@@ -14,7 +14,7 @@ class SoundLayersTest {
     }
 
     private fun mixer(rain: NoiseGenerator = constant(1f), base: Float = 1f) = SoundLayerMixer(
-        rain, 1000, Array(3) { constant(base) },
+        rain, 1000, Array(NoiseType.entries.size) { constant(base) },
     )
 
     private fun SoundLayerMixer.settle(mix: NoiseMix): Float {
@@ -88,7 +88,7 @@ class SoundLayersTest {
         var mix = NoiseMix(noiseVolume = 1f, rainEnabled = true, rainVolume = 1f)
         mixer.settle(mix)
         repeat(500) { index ->
-            mix = mix.copy(noiseType = NoiseType.entries[index % 3])
+            mix = mix.copy(noiseType = NoiseType.entries[index % NoiseType.entries.size])
             mixer.update(mix)
             repeat(7) { assertEquals(0.8f, mixer.nextSample(), 0.00001f) }
         }

@@ -10,6 +10,7 @@
     <string name="white_noise">Weißes Rauschen</string>
     <string name="pink_noise">Rosa Rauschen</string>
     <string name="brown_noise">Braunes Rauschen</string>
+    <string name="cabin_noise">Kabinengeräusch</string>
     <string name="light_theme">Zum hellen Design wechseln</string>
     <string name="dark_theme">Zum dunklen Design wechseln</string>
     <string name="volume_percent">%1$d%%</string>
@@ -56,6 +57,7 @@
     <string name="white_noise_description">Helles, gleichmäßiges Rauschen über den gesamten hörbaren Bereich.</string>
     <string name="pink_noise_description">Ausgewogenes Rauschen mit sanfteren hohen Frequenzen.</string>
     <string name="brown_noise_description">Tiefes Rauschen mit stärker betonten tiefen Frequenzen.</string>
+    <string name="cabin_noise_description">Tiefes Triebwerksdröhnen und leise Lüftung.</string>
     <string name="purpose_sleep">Schlaf</string>
     <string name="purpose_focus">Konzentration</string>
     <string name="choose_scene">Szene auswählen</string>
@@ -84,7 +86,7 @@
     <string name="scene_cozy_storm">Gemütlicher Sturm</string>
     <string name="scene_airplane_cabin">Flugzeugkabine</string>
     <string name="scene_cozy_storm_description">Regen und tiefes braunes Rauschen. Keine Donneraufnahme.</string>
-    <string name="scene_airplane_cabin_description">Gleichmäßiges weißes Rauschen erinnert an das Summen einer Kabine. Keine Flugzeugaufnahme.</string>
+    <string name="scene_airplane_cabin_description">Tiefes Triebwerksdröhnen und leise Lüftung. Synthetisch erzeugt, ohne Flugzeugaufnahme.</string>
     <string name="session_mode">Sitzungsmodus</string>
     <string name="custom_mode">Manuell</string>
     <string name="session_mode_hint">Modus bei gestoppter Wiedergabe wechseln, um Timer-Vorgaben anzuwenden. Szenen bleiben unverändert; manuelle Einstellungen sind weiter verfügbar.</string>

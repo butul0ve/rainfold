@@ -200,6 +200,7 @@ fun RainfoldScreen(
                             NoiseType.WHITE -> R.string.white_noise_description
                             NoiseType.PINK -> R.string.pink_noise_description
                             NoiseType.BROWN -> R.string.brown_noise_description
+                            NoiseType.CABIN -> R.string.cabin_noise_description
                         }), style = MaterialTheme.typography.bodySmall)
                     }
                     if (state.mix.rainEnabled) {
@@ -388,4 +389,5 @@ private fun noiseLabel(type: NoiseType): String = stringResource(when (type) {
     NoiseType.WHITE -> R.string.white_noise
     NoiseType.PINK -> R.string.pink_noise
     NoiseType.BROWN -> R.string.brown_noise
+    NoiseType.CABIN -> R.string.cabin_noise
 })

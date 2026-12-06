@@ -10,6 +10,7 @@
     <string name="white_noise">Белый шум</string>
     <string name="pink_noise">Розовый шум</string>
     <string name="brown_noise">Коричневый шум</string>
+    <string name="cabin_noise">Гул салона</string>
     <string name="light_theme">Включить светлую тему</string>
     <string name="dark_theme">Включить тёмную тему</string>
     <string name="volume_percent">%1$d%%</string>
@@ -56,6 +57,7 @@
     <string name="white_noise_description">Яркий ровный шум во всём слышимом диапазоне.</string>
     <string name="pink_noise_description">Сбалансированный шум с мягкими высокими частотами.</string>
     <string name="brown_noise_description">Глубокий шум с акцентом на низких частотах.</string>
+    <string name="cabin_noise_description">Низкий гул двигателей и тихий шум вентиляции.</string>
     <string name="purpose_sleep">Сон</string>
     <string name="purpose_focus">Концентрация</string>
     <string name="choose_scene">Выбрать сцену</string>
@@ -84,7 +86,7 @@
     <string name="scene_cozy_storm">Уютная буря</string>
     <string name="scene_airplane_cabin">В салоне самолёта</string>
     <string name="scene_cozy_storm_description">Дождь и глубокий коричневый шум. Без записи грома.</string>
-    <string name="scene_airplane_cabin_description">Ровный белый шум, напоминающий гул салона. Без записи самолёта.</string>
+    <string name="scene_airplane_cabin_description">Низкий гул двигателей и тихая вентиляция. Звук синтезирован, без записи самолёта.</string>
     <string name="session_mode">Режим сессии</string>
     <string name="custom_mode">Вручную</string>
     <string name="session_mode_hint">Смена режима доступна после Stop и задаёт таймер по умолчанию. Рецепты сцен не меняются; ручные настройки доступны.</string>

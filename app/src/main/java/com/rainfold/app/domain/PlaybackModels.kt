@@ -6,6 +6,7 @@ enum class NoiseType {
     WHITE,
     PINK,
     BROWN,
+    CABIN,
 }
 
 data class NoiseMix(

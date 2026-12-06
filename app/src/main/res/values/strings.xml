@@ -10,6 +10,7 @@
     <string name="white_noise">White noise</string>
     <string name="pink_noise">Pink noise</string>
     <string name="brown_noise">Brown noise</string>
+    <string name="cabin_noise">Cabin hum</string>
     <string name="light_theme">Switch to light theme</string>
     <string name="dark_theme">Switch to dark theme</string>
     <string name="volume_percent">%1$d%%</string>
@@ -56,6 +57,7 @@
     <string name="white_noise_description">Bright, even noise across the audible range.</string>
     <string name="pink_noise_description">Balanced noise with a softer high end.</string>
     <string name="brown_noise_description">Deep noise with more weight in the low frequencies.</string>
+    <string name="cabin_noise_description">Low engine rumble with soft ventilation.</string>
     <string name="purpose_sleep">Sleep</string>
     <string name="purpose_focus">Focus</string>
     <string name="choose_scene">Choose scene</string>
@@ -84,7 +86,7 @@
     <string name="scene_cozy_storm">Cozy Storm</string>
     <string name="scene_airplane_cabin">Airplane Cabin</string>
     <string name="scene_cozy_storm_description">Rain and deep brown noise. No thunder recording.</string>
-    <string name="scene_airplane_cabin_description">Steady white noise suggesting a cabin hum. No aircraft recording.</string>
+    <string name="scene_airplane_cabin_description">Low engine rumble and soft ventilation, synthesized without an aircraft recording.</string>
     <string name="session_mode">Session mode</string>
     <string name="custom_mode">Manual</string>
     <string name="session_mode_hint">Change mode while stopped to apply its timer defaults. Scene recipes stay unchanged; all timer settings remain available.</string>

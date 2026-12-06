@@ -2,7 +2,7 @@
 
 **Endless soundscapes for sleep and focus.**
 
-Rainfold is an offline Android soundscape player for white, pink and brown noise with an optional bundled rain recording. Current app version: `0.1.0` (version code 1), with Android 8.0/API 26 as the minimum platform and API 36 as the target. The stage 1 player is implemented: background playback, system media controls, Play/Pause/Resume/Stop, a sleep timer and smooth transitions. The first stage 2 slice adds noise + rain in one PCM stream. By explicit user decision, stage 2 development proceeds while stage 1 device acceptance remains open; neither stage is accepted on devices. Stage 3 adds five presets, saved scenes and a scene-centered home screen on the existing sound catalog; stage 4 adds independent Sleep/Focus session modes. Device acceptance remains open. See [ROADMAP.md](ROADMAP.md) for remaining coverage.
+Rainfold is an offline Android soundscape player for white, pink and brown noise and synthesized cabin hum, with an optional bundled rain recording. Current app version: `0.1.0` (version code 1), with Android 8.0/API 26 as the minimum platform and API 36 as the target. The stage 1 player is implemented: background playback, system media controls, Play/Pause/Resume/Stop, a sleep timer and smooth transitions. The first stage 2 slice adds noise + rain in one PCM stream. By explicit user decision, stage 2 development proceeds while stage 1 device acceptance remains open; neither stage is accepted on devices. Stage 3 adds five presets, saved scenes and a scene-centered home screen on the existing sound catalog; stage 4 adds independent Sleep/Focus session modes. Device acceptance remains open. See [ROADMAP.md](ROADMAP.md) for remaining coverage.
 
 ## Playback
 
@@ -31,14 +31,14 @@ Use **Language** on the home screen to reopen the dialog and change the language
 
 ## Saved scenes
 
-- **Scenes** opens five localized recipes: **Deep Sleep** (brown noise), **Rainy Window** (rain with noise muted), **Quiet Focus** (pink noise with quiet rain), **Cozy Storm** (brown noise with stronger rain), and **Airplane Cabin** (steady white noise). Their Sleep/Focus labels describe the recipe intent. Select the session mode separately; changing a scene retains the active mode and deadline.
+- **Scenes** opens five localized recipes: **Deep Sleep** (brown noise), **Rainy Window** (rain with noise muted), **Quiet Focus** (pink noise with quiet rain), **Cozy Storm** (brown noise with stronger rain), and **Airplane Cabin** (low engine rumble and soft ventilation). Their Sleep/Focus labels describe the recipe intent. Select the session mode separately; changing a scene retains the active mode and deadline.
 - **Choose scene** applies its layers without starting stopped/paused playback. **Play** on a scene card explicitly applies and starts/resumes it. During playback, either action updates the existing mixer with its gain ramps, keeping the same audio output and timer deadline. Opening the library never previews audio.
 - **Save as new scene** captures the service's current layer types, volumes and mute states, plus a name and Sleep/Focus label. Timer and fades remain session settings. Names contain 1–60 characters; up to 100 custom recipes can be kept locally.
 - Each scene has a favorite toggle; the **Favorites** filter works for built-in and custom scenes. **Scene actions** offers copying, and custom scenes also support rename and deletion with confirmation. Built-in recipes cannot be overwritten or deleted. Copying keeps the current mix and selection; deleting a selected recipe retains the live mix and playback.
 - Manual layer edits do not overwrite a recipe: its title gains an **edited** marker. Save those edits as a new recipe or select the original again to restore its sound. Restart restores both the last selected scene and the latest mix edits in the stopped state. The current scene title also appears in system media controls.
 - Versioned JSON is stored alongside the current mix in private SharedPreferences, using stable IDs. Older installations retain their existing mix without an automatic preset selection. Invalid individual recipes are skipped while intact recipes remain available; dangling selection/favorite IDs are removed. No storage permission, network service or new dependency is needed. Scenes survive normal app updates; clearing app data or uninstalling removes them.
 
-All five recipes use the existing noise and rain sources. Cozy Storm has no thunder recording; Airplane Cabin suggests cabin hum through white noise, without an aircraft recording. Their descriptions appear both in the library and on the home screen in English, Russian, German and Simplified Chinese. The source catalog and device acceptance remain unchanged.
+Cozy Storm has no thunder recording. Airplane Cabin combines synthesized low engine rumble with softer ventilation, without an aircraft recording. Their descriptions appear both in the library and on the home screen in English, Russian, German and Simplified Chinese. Device acceptance remains open.
 
 ## Sleep and Focus sessions
 

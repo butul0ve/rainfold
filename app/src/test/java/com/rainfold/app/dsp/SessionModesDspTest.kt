@@ -1,6 +1,7 @@
 package com.rainfold.app.dsp
 
 import com.rainfold.app.domain.NoiseMix
+import com.rainfold.app.domain.NoiseType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -22,7 +23,7 @@ class SessionModesDspTest {
     @Test
     fun `layer envelopes preserve bounded PCM and do not mutate saved mix`() {
         val constant = object : NoiseGenerator { override fun nextSample() = 1f }
-        val mixer = SoundLayerMixer(constant, sampleRate = 100, noise = Array(3) { constant })
+        val mixer = SoundLayerMixer(constant, sampleRate = 100, noise = Array(NoiseType.entries.size) { constant })
         mixer.update(NoiseMix(noiseVolume = 1f, rainEnabled = true, rainVolume = 1f))
         repeat(5) { mixer.nextSample() }
         assertEquals(0.8f, mixer.nextSample(), 0.00001f)
