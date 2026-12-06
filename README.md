@@ -8,14 +8,14 @@ Rainfold is an offline Android soundscape player for white, pink and brown noise
 
 - Play starts the configured mix; Pause freezes the remaining session time; Resume continues it.
 - Minimizing the app keeps background playback active. Removing its card from recent apps ends the session and releases audio, audio focus, the wake lock and foreground service state after the short stop ramp.
-- `Session actions → Stop session` ends playback while retaining the selected noise, volume and timer settings. The next Play starts a fresh session.
+- **Stop** next to Play/Pause ends playback while retaining the selected noise, volume and timer settings. The next Play starts a fresh session.
 - Open **Timer** for no timer or 15, 30, 60 or 90 minutes. Timer and fade settings can be changed while stopped.
 - Fade-in options: 0, 1, 5, 10 or 30 seconds. Fade-out options: 0, 5, 10, 30 or 60 seconds. Defaults are an endless session, 1-second fade-in and 10-second fade-out.
 - Even a zero fade setting retains a short protection ramp. Pause and manual Stop use a short 50 ms ramp; the configured fade-out applies to the timer deadline.
-- Layer cards provide separate noise/rain volume and mute. Add rain through **Add sound → Environment → Add rain**, and remove it from its card. The noise remains the base layer; mute it to hear rain alone. Removing rain retains its volume/mute settings for the next addition.
-- The Play/Pause/Resume button stays below the scrollable controls and is also available in the bottom sheet. Opening the sheet does not preview audio. Adding a layer while stopped/paused only updates settings; explicit Play/Resume starts listening. During playback, an explicit layer edit changes the live mix.
+- Layer cards provide separate noise/rain volume and mute. Add rain through **Mix → Add sound → Add rain**, and remove it from its card. The noise remains the base layer; mute it to hear rain alone. Removing rain retains its volume/mute settings for the next addition.
+- The Night Window player keeps the current scene, playback controls and timer together. Open **Mix** to edit layers or save a scene; open **Scenes** to browse the library. Each built-in scene has its own dark palette. Custom scenes use the Sleep or Focus palette, and AMOLED mode keeps the screen background black. Opening Mix does not preview audio: while stopped or paused, editing a layer only changes settings.
 - The app saves mix composition, both volumes, mute states and timer/fade preferences locally. Existing noise-only preferences migrate with rain absent. Process restart restores preferences in the stopped state and never starts audio automatically.
-- The interface provides English, Russian, German and Simplified Chinese resources, scrollable controls and system light/dark themes. The optional **AMOLED background** uses a black surface and is remembered locally. A static scene-colored gradient becomes subtler during Sleep scenes; no background motion is used.
+- The interface provides English, Russian, German and Simplified Chinese resources and scrollable controls. Language and **AMOLED background** are in the player options menu. Window artwork is drawn locally and stays still.
 
 ## Launcher shortcuts
 

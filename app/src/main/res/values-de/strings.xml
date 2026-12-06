@@ -112,4 +112,9 @@
     <string name="shortcut_play_last">Letzte Szene</string>
     <string name="shortcut_play_thirty">30 Min. abspielen</string>
     <string name="shortcut_play_failed">Die Wiedergabe konnte nicht über die Verknüpfung gestartet werden.</string>
+    <string name="player_options">Player-Einstellungen</string>
+    <string name="current_scene">Aktuelle Szene</string>
+    <string name="player_mixer">Mix</string>
+    <string name="player_time_left">Verbleibende Zeit</string>
+    <string name="player_clock">%1$d:%2$02d</string>
 </resources>
