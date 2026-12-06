@@ -22,7 +22,6 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Switch
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -188,7 +187,7 @@ fun RainfoldScreen(
                         modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.scenes)) }
                 }
             }
-            if (mixer) ModalBottomSheet(onDismissRequest = { mixer = false }) {
+            if (mixer) ExpandedRainfoldSheet(onDismissRequest = { mixer = false }) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text(stringResource(R.string.player_mixer), style = MaterialTheme.typography.headlineSmall)
@@ -224,7 +223,7 @@ fun RainfoldScreen(
             if (saveScene) SceneNameDialog(stringResource(R.string.save_scene),
                 selectedScene?.let { LocalContext.current.sceneTitle(it) }.orEmpty(), selectedScene?.purpose ?: ScenePurpose.SLEEP,
                 onDismiss = { saveScene = false }, onSave = { name, purpose -> sceneActions.save(name, purpose); saveScene = false })
-            if (timer) ModalBottomSheet(onDismissRequest = { timer = false }) {
+            if (timer) ExpandedRainfoldSheet(onDismissRequest = { timer = false }) {
                 Column(Modifier.fillMaxWidth()) {
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(RainfoldTokens.size24),
                         verticalArrangement = Arrangement.spacedBy(RainfoldTokens.size16)) {
@@ -251,7 +250,7 @@ fun RainfoldScreen(
                 }
             }
             if (addSound) {
-                ModalBottomSheet(onDismissRequest = { addSound = false; mixer = true }) {
+                ExpandedRainfoldSheet(onDismissRequest = { addSound = false; mixer = true }) {
                     Column(Modifier.fillMaxWidth()) {
                         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
                             .padding(RainfoldTokens.size24),

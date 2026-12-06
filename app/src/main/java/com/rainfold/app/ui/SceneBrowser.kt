@@ -16,7 +16,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -57,7 +56,7 @@ internal fun SceneBrowser(
     onPlaybackToggle: () -> Unit,
 ) {
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ExpandedRainfoldSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth()) {
             LazyColumn(Modifier.weight(1f, fill = false).padding(horizontal = RainfoldTokens.size24),
                 verticalArrangement = Arrangement.spacedBy(RainfoldTokens.size16)) {
