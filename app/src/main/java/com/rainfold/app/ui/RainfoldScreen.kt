@@ -70,6 +70,7 @@ fun RainfoldScreen(
     onLanguageSelected: (AppLanguage) -> Unit,
     onModeSelected: (SessionMode) -> Unit,
     onReminderChanged: (ReminderSettings) -> Unit,
+    onSeek: (Float) -> Unit,
 ) {
     var menu by rememberSaveable { mutableStateOf(false) }
     var addSound by rememberSaveable { mutableStateOf(false) }
@@ -97,6 +98,7 @@ fun RainfoldScreen(
                 currentLanguage = currentLanguage, optionsOpen = menu, scenesOpen = scenes,
                 onOptions = { menu = it }, onLanguage = { languageDialog = true },
                 onAmoled = onAmoledToggle, onToggle = onPlaybackToggle, onStop = onStop,
+                onSeek = onSeek,
                 onTimer = { timer = true }, onMix = { mixer = true }, onScenes = { scenes = it },
             )
             if (mixer) ExpandedRainfoldSheet(onDismissRequest = { mixer = false }) {
@@ -158,7 +160,13 @@ fun RainfoldScreen(
                         SessionModeControls(state, onModeSelected, onPlaybackToggle, onStop)
                         ModeTimerSettings(state, onConfigure, onReminderChanged)
                     }
-                    PlaybackButton(state, onPlaybackToggle, Modifier.padding(RainfoldTokens.size16))
+                    Button(
+                        onClick = if (idle) onPlaybackToggle else onStop,
+                        enabled = state.connected,
+                        modifier = Modifier.padding(RainfoldTokens.size16).fillMaxWidth().heightIn(min = RainfoldTokens.size56),
+                    ) {
+                        Text(stringResource(if (idle) R.string.play else R.string.stop_session))
+                    }
                 }
             }
             if (addSound) {

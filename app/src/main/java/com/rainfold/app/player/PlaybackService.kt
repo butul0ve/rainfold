@@ -165,7 +165,10 @@ class PlaybackService : MediaSessionService() {
                     val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
                         .add(SessionCommand(UPDATE, Bundle.EMPTY))
                         .add(SessionCommand(SCENE, Bundle.EMPTY))
-                    if (controller.uid == applicationInfo.uid) commands.add(SessionCommand(QUICK_PLAY, Bundle.EMPTY))
+                    if (controller.uid == applicationInfo.uid) {
+                        commands.add(SessionCommand(QUICK_PLAY, Bundle.EMPTY))
+                        commands.add(SessionCommand(SEEK_SESSION, Bundle.EMPTY))
+                    }
                     return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                         .setAvailableSessionCommands(commands.build()).build()
                 }
@@ -177,6 +180,18 @@ class PlaybackService : MediaSessionService() {
                     if (customCommand.customAction == QUICK_PLAY) {
                         val code = if (controller.uid != applicationInfo.uid) SessionError.ERROR_PERMISSION_DENIED
                             else handleQuickPlay(args.getString("operation"))
+                        return Futures.immediateFuture(SessionResult(code))
+                    }
+                    if (customCommand.customAction == SEEK_SESSION) {
+                        val fraction = args.getFloat(SEEK_FRACTION, Float.NaN)
+                        val code = when {
+                            controller.uid != applicationInfo.uid -> SessionError.ERROR_PERMISSION_DENIED
+                            fraction !in 0f..1f -> SessionError.ERROR_BAD_VALUE
+                            else -> {
+                                dispatch(PlaybackCommand.Seek(fraction))
+                                SessionResult.RESULT_SUCCESS
+                            }
+                        }
                         return Futures.immediateFuture(SessionResult(code))
                     }
                     if (customCommand.customAction == SCENE) {
@@ -317,6 +332,8 @@ class PlaybackService : MediaSessionService() {
                     ) { id ->
                         handler.post { if (engine.isCurrentRenderer(id)) audioFailure() }
                     }
+                } else if (command is PlaybackCommand.Seek) {
+                    engine.updateDeadline(clockSession.deadline?.inWholeMilliseconds)
                 } else engine.update(next.mix)
             } else {
                 if (next is PlaybackState.Idle) focusPolicy.cancelResume()
@@ -558,6 +575,8 @@ class PlaybackService : MediaSessionService() {
 
     companion object {
         const val QUICK_PLAY = "com.rainfold.app.QUICK_PLAY"
+        const val SEEK_SESSION = "com.rainfold.app.SEEK_SESSION"
+        const val SEEK_FRACTION = "fraction"
         const val PLAY_LAST = "playLast"
         const val PLAY_30_MINUTES = "play30Minutes"
         const val SCENE = "com.rainfold.app.SCENE"

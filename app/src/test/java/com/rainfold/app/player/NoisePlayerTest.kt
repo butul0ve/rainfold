@@ -12,6 +12,47 @@ import org.junit.Test
 
 class NoisePlayerTest {
     @Test
+    fun `seeking ramps the fade gains in both directions on the same renderer`() {
+        val output = FakeOutput()
+        val creations = AtomicInteger()
+        val player = NoisePlayer({ creations.incrementAndGet(); output }, { 0 }, {}, {}, { FloatArray(48_000) { 0.5f } })
+        val mix = NoiseMix(noiseMuted = true, rainEnabled = true, rainVolume = 1f)
+        try {
+            player.play(mix, 30, deadline = 1000, fadeOutMs = 1000, sequentialFade = true) {}
+            repeat(6) {
+                output.writes.await()
+                output.buffers.await()
+                output.results.add(512)
+            }
+            output.writes.await()
+            val before = output.buffers.await()
+            assertEquals(0.2f, before.first(), 0.00001f)
+
+            player.updateDeadline(250)
+            output.results.add(512)
+            output.writes.await()
+            val fadeOut = output.buffers.await()
+            assertEquals(before.last(), fadeOut.first(), 0.0002f)
+            assertTrue(fadeOut.last() < fadeOut.first())
+            repeat(2) {
+                output.results.add(512)
+                output.writes.await()
+                output.buffers.await()
+            }
+
+            player.updateDeadline(1000)
+            output.results.add(512)
+            output.writes.await()
+            val fadeIn = output.buffers.await()
+            assertEquals(0f, fadeIn.first(), 0.0002f)
+            assertTrue(fadeIn.last() > fadeIn.first())
+            assertEquals(1, creations.get())
+        } finally {
+            player.stop()
+        }
+    }
+
+    @Test
     fun `sleep rain envelope and completion cue render through one output and end in silence`() {
         val output = FakeOutput()
         val now = AtomicLong()

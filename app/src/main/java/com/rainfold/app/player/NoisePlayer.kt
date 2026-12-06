@@ -89,6 +89,11 @@ class NoisePlayer internal constructor(
                 var lastDiagnostic = elapsedRealtime()
                 var maxRenderNs = 0L
                 val envelope = GainRamp()
+                val seekFade = GainRamp(1f)
+                var noiseGain = 1f
+                var rainGain = 1f
+                var noiseBeforeSeek = 1f
+                var rainBeforeSeek = 1f
                 var previous: Target? = null
                 val buffer = FloatArray(BUFFER_FRAMES)
                 track.play()
@@ -103,16 +108,29 @@ class NoisePlayer internal constructor(
                         if (previous == null || next.gain != previous.gain || newPlay) {
                             envelope.moveTo(next.gain, (next.rampMs * SAMPLE_RATE / 1000).toInt())
                         }
+                        if (newPlay) seekFade.moveTo(1f, 0)
+                        if (previous != null && !newPlay && next.deadlineMs != null && next.deadlineMs != previous.deadlineMs) {
+                            // Blend from the last rendered gain when a seek jumps into or out of a fade.
+                            noiseBeforeSeek = noiseGain
+                            rainBeforeSeek = rainGain
+                            seekFade.moveTo(0f, 0)
+                            seekFade.moveTo(1f, SAMPLE_RATE * 30 / 1000)
+                        }
                         mixer.update(next.mix)
                         previous = next
                     }
                     val remaining = next.deadlineMs?.minus(now)
                     buffer.indices.forEach { index ->
                         val sampleRemaining = remaining?.let { it - index * 1000.0 / SAMPLE_RATE }
-                        val mixed = if (next.sequentialFade) mixer.nextSample(
-                            SessionFade.noiseGain(sampleRemaining, next.fadeOutMs),
-                            SessionFade.rainGain(sampleRemaining, next.fadeOutMs),
-                        ) else mixer.nextSample() * SessionFade.gain(sampleRemaining, next.fadeOutMs)
+                        val blend = seekFade.next()
+                        val noiseTarget = if (next.sequentialFade) SessionFade.noiseGain(sampleRemaining, next.fadeOutMs)
+                            else SessionFade.gain(sampleRemaining, next.fadeOutMs)
+                        noiseGain = if (blend == 1f) noiseTarget else noiseBeforeSeek + (noiseTarget - noiseBeforeSeek) * blend
+                        val mixed = if (next.sequentialFade) {
+                            val rainTarget = SessionFade.rainGain(sampleRemaining, next.fadeOutMs)
+                            rainGain = if (blend == 1f) rainTarget else rainBeforeSeek + (rainTarget - rainBeforeSeek) * blend
+                            mixer.nextSample(noiseGain, rainGain)
+                        } else mixer.nextSample() * noiseGain
                         val cue = next.cueStartedMs?.let {
                             CompletionCue.sample(now - it + index * 1000.0 / SAMPLE_RATE)
                         }
@@ -173,6 +191,10 @@ class NoisePlayer internal constructor(
 
     fun update(mix: NoiseMix) {
         target.set(target.get().copy(mix = mix))
+    }
+
+    fun updateDeadline(deadline: Long?) {
+        target.set(target.get().copy(deadlineMs = deadline))
     }
 
     /** Called only by the service after a naturally completed Focus session with audio focus. */

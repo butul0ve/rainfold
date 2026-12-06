@@ -12,6 +12,9 @@ import android.provider.Settings
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
+import androidx.media3.session.SessionResult
 import com.rainfold.app.domain.NoiseMix
 import com.rainfold.app.domain.NoiseType
 import com.rainfold.app.domain.PlaybackCommand
@@ -319,6 +322,50 @@ class PlaybackServiceTest {
             assertEquals(15.minutes, clock.settings.duration)
         } finally {
             controller.destroy()
+        }
+    }
+
+    @Test
+    fun `media controller seek publishes the new position and keeps the audio output`() {
+        val serviceController = Robolectric.buildService(PlaybackService::class.java).create()
+        val service = serviceController.get()
+        val output = BlockingOutput()
+        val creations = AtomicInteger()
+        val engine = NoisePlayer({ creations.incrementAndGet(); output }, SystemClock::elapsedRealtime, {}, {}, { FloatArray(48_000) })
+        ReflectionHelpers.setField(service, "engine\$delegate", lazyOf(engine))
+        val session = service.onGetSessionForTest()
+        val clock = ReflectionHelpers.getField<PlaybackSession>(service, "clockSession")
+        val connection = MediaController.Builder(service, session.token).buildAsync()
+        val mainLooper = shadowOf(Looper.getMainLooper())
+        try {
+            mainLooper.idle()
+            val controller = connection.get(5, TimeUnit.SECONDS)
+            val seekCommand = SessionCommand(PlaybackService.SEEK_SESSION, Bundle.EMPTY)
+            fun seek(fraction: Float): Int {
+                val result = controller.sendCustomCommand(seekCommand, Bundle().apply {
+                    putFloat(PlaybackService.SEEK_FRACTION, fraction)
+                })
+                mainLooper.idle()
+                return result.get(5, TimeUnit.SECONDS).resultCode
+            }
+
+            clock.configure(SessionSettings(duration = 30.minutes))
+            session.player.play()
+            assertTrue(output.writes.poll(5, TimeUnit.SECONDS) != null)
+            assertEquals(SessionError.ERROR_BAD_VALUE, seek(Float.NaN))
+            assertEquals(SessionResult.RESULT_SUCCESS, seek(.5f))
+            assertEquals(15.minutes.inWholeMilliseconds, controller.sessionExtras.getLong("remaining"))
+            assertEquals(30.minutes.inWholeMilliseconds, controller.sessionExtras.getLong("timedSessionLength"))
+            assertEquals(1, creations.get())
+
+            session.player.pause()
+            assertEquals(SessionResult.RESULT_SUCCESS, seek(.75f))
+            assertEquals("paused", controller.sessionExtras.getString("status"))
+            assertEquals(7.5.minutes.inWholeMilliseconds, controller.sessionExtras.getLong("remaining"))
+            assertEquals(1, creations.get())
+        } finally {
+            MediaController.releaseFuture(connection)
+            serviceController.destroy()
         }
     }
 

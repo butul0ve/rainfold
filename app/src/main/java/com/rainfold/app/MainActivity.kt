@@ -68,6 +68,7 @@ class MainActivity : AppCompatActivity() {
                 },
                 viewModel::selectMode,
                 viewModel::configureReminder,
+                viewModel::seekSession,
             )
         }
     }

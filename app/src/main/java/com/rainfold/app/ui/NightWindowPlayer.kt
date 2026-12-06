@@ -1,6 +1,7 @@
 package com.rainfold.app.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,19 +20,26 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -59,7 +67,7 @@ import com.rainfold.app.domain.timedSessionProgress
 import com.rainfold.app.localization.AppLanguage
 import kotlin.time.Duration
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun NightWindowPlayer(
     state: PlaybackScreenState,
@@ -74,6 +82,7 @@ internal fun NightWindowPlayer(
     onAmoled: () -> Unit,
     onToggle: () -> Unit,
     onStop: () -> Unit,
+    onSeek: (Float) -> Unit,
     onTimer: () -> Unit,
     onMix: () -> Unit,
     onScenes: (Boolean) -> Unit,
@@ -85,6 +94,9 @@ internal fun NightWindowPlayer(
         PlaybackState.Idle -> null
     }
     val progress = timedSessionProgress(state.timedSessionLength, remaining)
+    val seekableProgress = progress?.takeIf { state.connected && state.settings.duration != null }
+    var pendingSeek by remember(seekableProgress != null, state.timedSessionLength) { mutableStateOf<Float?>(null) }
+    val previewRemaining = pendingSeek?.let { state.timedSessionLength?.times(1.0 - it) }
     Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 520.dp).fillMaxSize()) {
             Row(
@@ -147,8 +159,30 @@ internal fun NightWindowPlayer(
                             }
                         }
                     }
-                    SessionWaveform(progress, Modifier.fillMaxWidth().padding(horizontal = 24.dp))
-                    SessionReadout(state, remaining)
+                    val waveformModifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).heightIn(min = 48.dp)
+                    val progressLabel = stringResource(R.string.player_session_progress)
+                    if (seekableProgress != null) {
+                        Slider(
+                            value = pendingSeek ?: seekableProgress,
+                            onValueChange = { pendingSeek = it },
+                            onValueChangeFinished = {
+                                pendingSeek?.let(onSeek)
+                                pendingSeek = null
+                            },
+                            modifier = waveformModifier.semantics { contentDescription = progressLabel },
+                            thumb = { Box(Modifier.size(12.dp).background(colors.primary, CircleShape)) },
+                            track = { WaveformTrack(it.value, Modifier.fillMaxWidth()) },
+                        )
+                    } else {
+                        val semantics = if (progress != null) Modifier.semantics {
+                            contentDescription = progressLabel
+                            progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)
+                        } else Modifier
+                        Box(waveformModifier.then(semantics), contentAlignment = Alignment.Center) {
+                            WaveformTrack(progress ?: 0f, Modifier.fillMaxWidth())
+                        }
+                    }
+                    SessionReadout(state, previewRemaining ?: remaining)
                     PlayerTransport(state, onToggle, onStop)
                     FlowRow(
                         Modifier.fillMaxWidth(),
@@ -218,8 +252,7 @@ private fun SessionReadout(state: PlaybackScreenState, remaining: Duration?) {
     }
 }
 
-// Decorative profile from the Night Window concept. Only the elapsed color represents progress;
-// the bar heights are not a live waveform or a scrubber for the looping audio.
+// Decorative profile from the Night Window concept. The elapsed color represents timer progress.
 private val sessionWave = intArrayOf(
     5, 13, 19, 21, 18, 13, 7, 6, 12, 17, 18, 16, 10, 4, 9, 18,
     23, 23, 18, 11, 6, 6, 11, 16, 18, 18, 14, 9, 5, 5, 8, 11,
@@ -227,22 +260,17 @@ private val sessionWave = intArrayOf(
 )
 
 @Composable
-private fun SessionWaveform(progress: Float?, modifier: Modifier = Modifier) {
+private fun WaveformTrack(progress: Float, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
-    val label = stringResource(R.string.player_session_progress)
-    val semantics = if (progress != null) Modifier.semantics {
-        contentDescription = label
-        progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)
-    } else Modifier
-    Canvas(modifier.height(28.dp).then(semantics)) {
+    Canvas(modifier.height(28.dp)) {
         val step = size.width / sessionWave.size
         val bar = minOf(2.dp.toPx(), step * .52f)
         val corner = CornerRadius(bar / 2)
+        val limit = size.width * progress
         sessionWave.forEachIndexed { index, value ->
             val h = size.height * value / 28f
             val origin = Offset(step * (index + .5f) - bar / 2, (size.height - h) / 2)
             drawRoundRect(colors.outlineVariant, origin, Size(bar, h), corner)
-            val limit = size.width * (progress ?: 0f)
             if (limit > origin.x) clipRect(right = limit) {
                 drawRoundRect(colors.primary, origin, Size(bar, h), corner)
             }

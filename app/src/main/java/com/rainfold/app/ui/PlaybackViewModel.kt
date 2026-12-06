@@ -105,6 +105,11 @@ class PlaybackViewModel(application: Application) : AndroidViewModel(application
         controller?.let { if (state.value.playback is PlaybackState.Playing) it.pause() else it.play() }
     }
     fun stop() { controller?.stop() }
+    fun seekSession(fraction: Float) {
+        controller?.sendCustomCommand(SessionCommand(PlaybackService.SEEK_SESSION, Bundle.EMPTY), Bundle().apply {
+            putFloat(PlaybackService.SEEK_FRACTION, fraction)
+        })
+    }
     fun selectNoise(type: NoiseType) = send(Bundle().apply { putString("noise", type.name) })
     fun setVolume(volume: Float) = send(Bundle().apply { putFloat("volume", volume.coerceIn(0f, 1f)) })
     fun setRainVolume(volume: Float) = send(Bundle().apply { putFloat("rainVolume", volume.coerceIn(0f, 1f)) })

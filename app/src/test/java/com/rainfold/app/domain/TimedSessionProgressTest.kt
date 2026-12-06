@@ -28,6 +28,7 @@ class TimedSessionProgressTest {
         session.configure(SessionSettings())
         session.dispatch(PlaybackCommand.Play)
         now += 10.minutes
+        assertEquals(PlaybackState.Playing(session.mix, null), session.dispatch(PlaybackCommand.Seek(.5f)))
         assertNull(progress())
     }
 
@@ -60,11 +61,53 @@ class TimedSessionProgressTest {
         now += 15.minutes
         session.dispatch(PlaybackCommand.Pause)
         assertEquals(.25f, progress())
+        session.dispatch(PlaybackCommand.Seek(.75f))
+        assertEquals(.25f, progress())
         now += 15.minutes
         assertEquals(.5f, progress())
         now += 30.minutes
         assertNull(progress())
         assertNull(session.timedSessionLength)
+    }
+
+    @Test
+    fun `seeking changes a countdown during playback and pause`() {
+        session.configure(SessionSettings(duration = 15.minutes))
+        session.dispatch(PlaybackCommand.PlayFor(30.minutes))
+        now += 3.minutes
+        assertEquals(PlaybackState.Playing(session.mix, 7.5.minutes), session.dispatch(PlaybackCommand.Seek(.75f)))
+        assertEquals(now + 7.5.minutes, session.deadline)
+        now += 1.minutes
+        assertEquals(PlaybackState.Playing(session.mix, 6.5.minutes), session.state())
+        assertEquals(PlaybackState.Playing(session.mix, 22.5.minutes), session.dispatch(PlaybackCommand.Seek(.25f)))
+        session.dispatch(PlaybackCommand.Pause)
+        now += 5.minutes
+        assertEquals(PlaybackState.Paused(session.mix, 30.minutes), session.dispatch(PlaybackCommand.Seek(0f)))
+        assertNull(session.deadline)
+        now += 10.minutes
+        assertEquals(0f, progress())
+        assertEquals(PlaybackState.Playing(session.mix, 30.minutes), session.dispatch(PlaybackCommand.Resume))
+        assertEquals(now + 30.minutes, session.deadline)
+        assertEquals(15.minutes, session.settings.duration)
+    }
+
+    @Test
+    fun `seeking to the end stops a paused Focus session without completing it`() {
+        session.configure(SessionMode.FOCUS.defaults())
+        session.dispatch(PlaybackCommand.Play)
+        session.dispatch(PlaybackCommand.Pause)
+        assertEquals(PlaybackState.Idle, session.dispatch(PlaybackCommand.Seek(1f)))
+        assertNull(session.takeCompletion())
+        assertNull(progress())
+    }
+
+    @Test
+    fun `seeking at expiry cannot restart the expired session`() {
+        session.configure(SessionSettings(duration = 15.minutes))
+        session.dispatch(PlaybackCommand.Play)
+        now += 15.minutes
+        assertEquals(PlaybackState.Idle, session.dispatch(PlaybackCommand.Seek(0f)))
+        assertEquals(now, session.takeCompletion()?.deadline)
     }
 
     @Test
