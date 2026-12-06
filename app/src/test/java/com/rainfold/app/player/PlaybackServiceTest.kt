@@ -3,6 +3,7 @@ package com.rainfold.app.player
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -326,7 +327,43 @@ class PlaybackServiceTest {
     }
 
     @Test
-    fun `media controller seek publishes the new position and keeps the audio output`() {
+    fun `cabin migration preserves deliberate white noise edits on later starts`() {
+        val legacyMix = NoiseMix(NoiseType.WHITE, 0.35f)
+        val library = SceneLibrary().select("builtin:airplane-cabin")
+        val preferences = RuntimeEnvironment.getApplication().getSharedPreferences("playback", Context.MODE_PRIVATE)
+        preferences.edit().putString(SceneLibraryJson.KEY, SceneLibraryJson.encode(library))
+            .putString("noise", legacyMix.noiseType.name).putFloat("volume", legacyMix.noiseVolume).apply()
+
+        val first = Robolectric.buildService(PlaybackService::class.java).create()
+        val service = first.get()
+        val session = service.onGetSessionForTest()
+        val connection = MediaController.Builder(service, session.token).buildAsync()
+        val looper = shadowOf(Looper.getMainLooper())
+        try {
+            looper.idle()
+            val controller = connection.get(5, TimeUnit.SECONDS)
+            assertEquals(library.selected!!.mix, controller.sessionExtras.readMix())
+            val result = controller.sendCustomCommand(SessionCommand(PlaybackService.UPDATE, Bundle.EMPTY), Bundle().apply {
+                putMix(legacyMix)
+            })
+            looper.idle()
+            assertEquals(SessionResult.RESULT_SUCCESS, result.get(5, TimeUnit.SECONDS).resultCode)
+            assertEquals(legacyMix, controller.sessionExtras.readMix())
+        } finally {
+            MediaController.releaseFuture(connection)
+            first.destroy()
+        }
+
+        val restarted = Robolectric.buildService(PlaybackService::class.java).create()
+        try {
+            assertEquals(legacyMix, restarted.get().onGetSessionForTest().sessionExtras.readMix())
+        } finally {
+            restarted.destroy()
+        }
+    }
+
+    @Test
+    fun `seeking reuses the output and seeking to end releases a session paused by audio focus loss`() {
         val serviceController = Robolectric.buildService(PlaybackService::class.java).create()
         val service = serviceController.get()
         val output = BlockingOutput()
@@ -358,11 +395,23 @@ class PlaybackServiceTest {
             assertEquals(30.minutes.inWholeMilliseconds, controller.sessionExtras.getLong("timedSessionLength"))
             assertEquals(1, creations.get())
 
-            session.player.pause()
+            val audioManager = shadowOf(service.getSystemService(AudioManager::class.java))
+            val focusRequest = audioManager.lastAudioFocusRequest
+            focusRequest.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+            mainLooper.idleFor(Duration.ofMillis(200))
+            assertEquals(1, output.releases.get())
+            assertTrue(ReflectionHelpers.getField<Boolean>(service, "focusRequested"))
             assertEquals(SessionResult.RESULT_SUCCESS, seek(.75f))
             assertEquals("paused", controller.sessionExtras.getString("status"))
             assertEquals(7.5.minutes.inWholeMilliseconds, controller.sessionExtras.getLong("remaining"))
             assertEquals(1, creations.get())
+
+            assertEquals(SessionResult.RESULT_SUCCESS, seek(1f))
+            assertEquals("idle", controller.sessionExtras.getString("status"))
+            mainLooper.idleFor(Duration.ofMillis(200))
+            assertEquals(focusRequest.audioFocusRequest, audioManager.lastAbandonedAudioFocusRequest)
+            assertFalse(ReflectionHelpers.getField<Boolean>(service, "focusRequested"))
+            assertTrue(shadowOf(service).isStoppedBySelf)
         } finally {
             MediaController.releaseFuture(connection)
             serviceController.destroy()

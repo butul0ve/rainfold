@@ -9,7 +9,10 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaController
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import com.rainfold.app.domain.PlaybackSession
 import com.rainfold.app.domain.PlaybackState
 import com.rainfold.app.domain.SessionMode
@@ -39,12 +42,36 @@ import kotlin.time.Duration as SessionDuration
 class SessionModesServiceTest {
     @Test
     fun `explicit stop at deadline cancels the cue even when expiry is observed by that command`() {
+        checkManualStopAtDeadline { it.session().player.stop() }
+    }
+
+    @Test
+    fun `seeking to the end at the focus deadline cancels the cue and break`() {
+        checkManualStopAtDeadline { service ->
+            val connection = MediaController.Builder(service, service.session().token).buildAsync()
+            val looper = shadowOf(Looper.getMainLooper())
+            try {
+                looper.idle()
+                val controller = connection.get(5, TimeUnit.SECONDS)
+                val result = controller.sendCustomCommand(SessionCommand(PlaybackService.SEEK_SESSION, Bundle.EMPTY),
+                    Bundle().apply { putFloat(PlaybackService.SEEK_FRACTION, 1f) })
+                looper.idle()
+                assertEquals(SessionResult.RESULT_SUCCESS, result.get(5, TimeUnit.SECONDS).resultCode)
+            } finally {
+                MediaController.releaseFuture(connection)
+            }
+        }
+    }
+
+    private fun checkManualStopAtDeadline(stop: (PlaybackService) -> Unit) {
+        val context = RuntimeEnvironment.getApplication()
+        Settings.Global.putInt(context.contentResolver, Settings.Global.BOOT_COUNT, 4)
         val controller = Robolectric.buildService(PlaybackService::class.java).create()
         val service = controller.get()
         var now = SessionDuration.ZERO
         ReflectionHelpers.setField(service, "clockSession", PlaybackSession { now })
         service.handleSettingsCommand(Bundle().apply {
-            putSettings(SessionMode.FOCUS.defaults().copy(duration = 1.seconds, completionCue = true))
+            putSettings(SessionMode.FOCUS.defaults().copy(duration = 1.seconds, completionCue = true, breakDuration = 3.minutes))
         })
         val output = BlockingOutput()
         ReflectionHelpers.setField(service, "engine\$delegate", lazyOf(NoisePlayer(
@@ -53,7 +80,7 @@ class SessionModesServiceTest {
             service.session().player.play()
             assertTrue(output.writes.poll(5, TimeUnit.SECONDS) != null)
             now = 1.seconds
-            service.session().player.stop()
+            stop(service)
             assertFalse(ReflectionHelpers.getField(service, "cuePlaying"))
             assertEquals(1, service.session().sessionExtras.getInt("focusToday"))
             assertEquals(-1L, service.session().sessionExtras.getLong("breakRemaining"))
