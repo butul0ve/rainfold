@@ -20,12 +20,14 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyChild
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.test.core.app.ActivityScenario
@@ -43,16 +45,19 @@ import com.rainfold.app.player.PlaybackService
 import com.rainfold.app.reminders.BedtimeReminder
 import com.rainfold.app.reminders.ReminderSettings
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestName
 import org.junit.runner.RunWith
 import kotlin.math.abs
 
 @RunWith(AndroidJUnit4::class)
 class NightWindowUiTest {
     @get:Rule val compose = createEmptyComposeRule()
+    @get:Rule val testName = TestName()
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
@@ -62,13 +67,18 @@ class NightWindowUiTest {
     private val progressRange = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
     private val setProgress = SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)
     private val selected = SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)
+    private val sceneListMatcher = SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex)
     private val progress = description(R.string.player_session_progress) and progressRange
     private val countdown = countdownBetween(0, 15 * 60)
+    private val verifySleepAfterProcessRestart =
+        InstrumentationRegistry.getArguments().getString("restoreSleepSettings") == "verify"
 
     @Before fun launchFromIdle() {
         // Run against a disposable install. Restore playback and reminder defaults before launch.
-        assertTrue(context.getSharedPreferences("playback", Context.MODE_PRIVATE).edit().clear().commit())
-        BedtimeReminder(context).configure(ReminderSettings())
+        if (!(verifySleepAfterProcessRestart && testName.methodName == "sleepSettingsRestoreInIdle")) {
+            assertTrue(context.getSharedPreferences("playback", Context.MODE_PRIVATE).edit().clear().commit())
+            BedtimeReminder(context).configure(ReminderSettings())
+        }
         LanguageSettings(context).select(AppLanguage.ENGLISH)
         if (Build.VERSION.SDK_INT >= 33) {
             context.getSystemService(LocaleManager::class.java).applicationLocales = english
@@ -118,6 +128,101 @@ class NightWindowUiTest {
         pressBack()
         await(text(R.string.scene_modified, string(R.string.scene_deep_sleep))).assertIsDisplayed()
         node(transport(R.string.play)).assertIsEnabled()
+    }
+
+    @Test fun saveEditedMixAsCustomSceneAndSelectItAgain() {
+        val name = "Winter reading"
+        chooseScene(R.string.scene_quiet_focus)
+        openMix()
+        val rainVolume = description(R.string.layer_volume, string(R.string.rain)) and progressRange
+        assertProgress(rainVolume) { abs(it - 0.20f) < 0.01f }
+        awaitEnabled(rainVolume).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(0.55f) }
+        assertProgress(rainVolume) { abs(it - 0.55f) < 0.01f }
+
+        awaitEnabled(button(R.string.save_scene)).performScrollTo().performClick()
+        await(sheetHeading(R.string.save_scene)).assertIsDisplayed()
+        node(chip(R.string.purpose_focus)).performScrollTo().assertIsSelected()
+        val sleep = chip(R.string.purpose_sleep)
+        awaitEnabled(sleep).performScrollTo().performClick()
+        await(sleep and selected).assertIsDisplayed()
+        val nameField = node(hasSetTextAction())
+        nameField.performTextReplacement(" ")
+        node(button(R.string.save)).assertIsNotEnabled()
+        nameField.performTextReplacement("  $name  ")
+        awaitEnabled(button(R.string.save)).performClick()
+        node(sheetHeading(R.string.save_scene)).assertDoesNotExist()
+        await(hasText(name)).assertIsDisplayed()
+        awaitIdle()
+
+        chooseScene(R.string.scene_deep_sleep)
+        openScenes()
+        sceneList().performScrollToNode(hasText(name))
+        val savedCard = sceneCard(name)
+        node(text(R.string.purpose_sleep) and savedCard).performScrollTo().assertIsDisplayed()
+        selectScene(name)
+        awaitIdle()
+        openMix()
+        awaitEnabled(rainVolume).performScrollTo().assertIsDisplayed()
+        assertProgress(rainVolume) { abs(it - 0.55f) < 0.01f }
+    }
+
+    @Test fun filterFavoritesAndRemoveTheLastFavorite() {
+        openScenes()
+        val title = string(R.string.scene_quiet_focus)
+        val inSceneList = hasAnyAncestor(sceneListMatcher)
+        val filter = chip(R.string.favorites) and inSceneList and
+            !SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription)
+        val addFavorite = description(R.string.favorite_scene, title) and inSceneList
+        val removeFavorite = description(R.string.unfavorite_scene, title) and inSceneList
+        val empty = text(R.string.no_favorites) and inSceneList
+
+        showSceneTitle(string(R.string.scene_deep_sleep))
+        sceneList().performScrollToNode(filter)
+        awaitEnabled(filter).performScrollTo().assertIsNotSelected().performClick()
+        await(empty).performScrollTo().assertIsDisplayed()
+        assertSceneCount(0)
+        node(filter).performScrollTo().assertIsSelected().performClick()
+
+        showSceneTitle(title)
+        awaitEnabled(addFavorite).performScrollTo().assertIsNotSelected().performClick()
+        await(removeFavorite and selected).performScrollTo().assertIsDisplayed()
+        sceneList().performScrollToNode(filter)
+        awaitEnabled(filter).performScrollTo().performClick()
+        node(filter).assertIsSelected()
+        showSceneTitle(title)
+        assertSceneCount(1)
+
+        awaitEnabled(removeFavorite).performScrollTo().assertIsSelected().performClick()
+        await(empty).performScrollTo().assertIsDisplayed()
+        assertSceneCount(0)
+        node(filter).performScrollTo().assertIsSelected().performClick()
+        showSceneTitle(title)
+        awaitEnabled(addFavorite).performScrollTo().assertIsDisplayed().assertIsNotSelected()
+    }
+
+    @Test fun sleepSettingsRestoreInIdle() {
+        if (!verifySleepAfterProcessRestart) {
+            openTimer()
+            await(chip(R.string.custom_mode) and selected).performScrollTo().assertIsDisplayed()
+            awaitEnabled(chip(R.string.purpose_sleep)).performScrollTo().performClick()
+            await(chip(R.string.purpose_sleep) and selected)
+            selectDuration(60, currentValue = string(R.string.minutes_value, 30))
+            setFade(R.string.fade_in, from = 5, to = 10)
+            setFade(R.string.fade_out, from = 30, to = 5)
+            closeTimer()
+
+            // The host can also run only this method with restoreSleepSettings=verify after a force-stop.
+            checkNotNull(scenario).recreate()
+        }
+        awaitIdle()
+        openTimer()
+        await(chip(R.string.purpose_sleep) and selected).performScrollTo().assertIsDisplayed()
+        awaitEnabled(timerValue(string(R.string.minutes_value, 60))).performScrollTo().assertIsDisplayed()
+        assertFade(R.string.fade_in, 10)
+        assertFade(R.string.fade_out, 5)
+        node(chip(R.string.reminder_off)).performScrollTo().assertIsDisplayed().assertIsNotSelected()
+        closeTimer()
+        awaitIdle()
     }
 
     @Test fun timedPlaybackPausesSeeksAndResumes() {
@@ -246,13 +351,32 @@ class NightWindowUiTest {
 
     private fun chooseScene(scene: Int) {
         openScenes()
-        node(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex)).performScrollToNode(text(scene))
-        val sceneCard = hasAnyAncestor(hasAnyChild(text(scene)))
-        awaitEnabled(button(R.string.choose_scene) and sceneCard).performScrollTo().performClick()
+        selectScene(string(scene))
+    }
+
+    private fun selectScene(title: String) {
+        sceneList().performScrollToNode(hasText(title))
+        awaitEnabled(button(R.string.choose_scene) and sceneCard(title)).performScrollTo().performClick()
         node(sheetHeading(R.string.scenes)).assertDoesNotExist()
-        await(text(scene)).assertIsDisplayed()
+        await(hasText(title)).assertIsDisplayed()
         node(text(R.string.player_tab)).assertIsSelected()
     }
+
+    private fun sceneList() = node(sceneListMatcher)
+
+    private fun showSceneTitle(title: String) {
+        val matcher = hasText(title) and hasAnyAncestor(sceneListMatcher)
+        sceneList().performScrollToNode(matcher)
+        node(matcher).performScrollTo().assertIsDisplayed()
+    }
+
+    private fun assertSceneCount(expected: Int) {
+        // LazyColumn exposes the total item count, including the single header row.
+        val rows = sceneList().fetchSemanticsNode().config[SemanticsProperties.CollectionInfo].rowCount
+        assertEquals("Number of scenes in the list", expected, rows - 1)
+    }
+
+    private fun sceneCard(title: String) = hasAnyAncestor(hasAnyChild(hasText(title)))
 
     private fun openMix() {
         awaitEnabled(button(R.string.player_mixer)).performClick()
@@ -277,7 +401,13 @@ class NightWindowUiTest {
     }
 
     private fun assertFade(label: Int, seconds: Int) {
-        node(setting(label, string(R.string.seconds_value, seconds))).assertIsDisplayed()
+        awaitEnabled(setting(label, string(R.string.seconds_value, seconds))).performScrollTo().assertIsDisplayed()
+    }
+
+    private fun setFade(label: Int, from: Int, to: Int) {
+        awaitEnabled(setting(label, string(R.string.seconds_value, from))).performScrollTo().performClick()
+        awaitEnabled(button(R.string.seconds_value, to)).performClick()
+        assertFade(label, to)
     }
 
     private fun assertNoTimerOrSeek() {
