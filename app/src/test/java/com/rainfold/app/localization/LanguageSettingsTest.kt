@@ -148,7 +148,7 @@ class LanguageSettingsTest {
                 localized.sceneTitle(SceneLibrary.builtIns.single { it.id == "builtin:cozy-storm" }),
                 localized.sceneTitle(SceneLibrary.builtIns.single { it.id == "builtin:airplane-cabin" })))
             assertTrue(localized.getString(R.string.remaining_time, 2, 5).endsWith("2:05"))
-            assertEquals("42%", localized.getString(R.string.volume_percent, 42))
+            assertEquals("42%", localized.getString(R.string.percent_value, 42))
             assertEquals("Моя ночь 夜", localized.sceneTitle(SceneLibrary.builtIns.first().copy(id = "user:one", name = "Моя ночь 夜")))
         }
     }

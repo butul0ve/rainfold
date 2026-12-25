@@ -10,6 +10,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -68,7 +69,7 @@ class NightWindowUiTest {
     private val setProgress = SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)
     private val selected = SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)
     private val sceneListMatcher = SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex)
-    private val progress = description(R.string.player_session_progress) and progressRange
+    private val progress = text(R.string.player_session_progress) and progressRange
     private val countdown = countdownBetween(0, 15 * 60)
     private val verifySleepAfterProcessRestart =
         InstrumentationRegistry.getArguments().getString("restoreSleepSettings") == "verify"
@@ -104,9 +105,12 @@ class NightWindowUiTest {
         node(transport(R.string.stop_session)).assertIsNotEnabled()
         openMix()
         val rain = string(R.string.rain)
-        val rainVolume = description(R.string.layer_volume, rain) and progressRange
+        val rainVolume = text(R.string.layer_volume, rain) and progressRange
         awaitEnabled(rainVolume).performScrollTo().assertIsDisplayed().performSemanticsAction(SemanticsActions.SetProgress) { it(0.55f) }
         assertProgress(rainVolume) { abs(it - 0.55f) < 0.01f }
+        node(rainVolume).assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, string(R.string.percent_value, 55))
+        )
         awaitEnabled(description(R.string.mute_layer, rain)).performScrollTo().performClick()
         await(description(R.string.unmute_layer, rain) and selected).performScrollTo().assertIsDisplayed()
         pressBack()
@@ -134,7 +138,7 @@ class NightWindowUiTest {
         val name = "Winter reading"
         chooseScene(R.string.scene_quiet_focus)
         openMix()
-        val rainVolume = description(R.string.layer_volume, string(R.string.rain)) and progressRange
+        val rainVolume = text(R.string.layer_volume, string(R.string.rain)) and progressRange
         assertProgress(rainVolume) { abs(it - 0.20f) < 0.01f }
         awaitEnabled(rainVolume).performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(0.55f) }
         assertProgress(rainVolume) { abs(it - 0.55f) < 0.01f }
@@ -356,7 +360,7 @@ class NightWindowUiTest {
 
     private fun selectScene(title: String) {
         sceneList().performScrollToNode(hasText(title))
-        awaitEnabled(button(R.string.choose_scene) and sceneCard(title)).performScrollTo().performClick()
+        awaitEnabled(button(R.string.choose_named_scene, title) and sceneCard(title)).performScrollTo().performClick()
         node(sheetHeading(R.string.scenes)).assertDoesNotExist()
         await(hasText(title)).assertIsDisplayed()
         node(text(R.string.player_tab)).assertIsSelected()
@@ -411,7 +415,7 @@ class NightWindowUiTest {
     }
 
     private fun assertNoTimerOrSeek() {
-        node(description(R.string.player_session_progress) or progressRange or setProgress).assertDoesNotExist()
+        node(text(R.string.player_session_progress) or progressRange or setProgress).assertDoesNotExist()
         node(text(R.string.player_time_left) or countdown).assertDoesNotExist()
     }
 

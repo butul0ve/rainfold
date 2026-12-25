@@ -13,7 +13,7 @@
     <string name="cabin_noise">Гул салона</string>
     <string name="light_theme">Включить светлую тему</string>
     <string name="dark_theme">Включить тёмную тему</string>
-    <string name="volume_percent">%1$d%%</string>
+    <string name="percent_value">%1$d%%</string>
     <string name="audio_error">Не удалось воспроизвести звук. Попробуйте запустить ещё раз</string>
     <string name="pause">Пауза</string>
     <string name="resume">Продолжить</string>
@@ -61,6 +61,7 @@
     <string name="purpose_sleep">Сон</string>
     <string name="purpose_focus">Концентрация</string>
     <string name="choose_scene">Выбрать сцену</string>
+    <string name="choose_named_scene">Выбрать сцену «%1$s»</string>
     <string name="play_scene">Включить «%1$s»</string>
     <string name="favorite_scene">Добавить «%1$s» в избранное</string>
     <string name="unfavorite_scene">Убрать «%1$s» из избранного</string>
@@ -78,6 +79,7 @@
     <string name="scene_limit">Уже сохранено 100 сцен. Удалите одну, чтобы сохранить новую</string>
     <string name="scene_library_error">Не удалось изменить сцены. Попробуйте ещё раз</string>
     <string name="scene_actions">Действия со сценой</string>
+    <string name="actions_for_scene">Действия со сценой «%1$s»</string>
     <string name="amoled_theme">AMOLED-фон</string>
     <string name="choose_language">Выберите язык</string>
     <string name="language_description">Язык можно изменить здесь в любое время</string>

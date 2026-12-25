@@ -13,7 +13,7 @@
     <string name="cabin_noise">Kabinengeräusch</string>
     <string name="light_theme">Zum hellen Design wechseln</string>
     <string name="dark_theme">Zum dunklen Design wechseln</string>
-    <string name="volume_percent">%1$d%%</string>
+    <string name="percent_value">%1$d%%</string>
     <string name="audio_error">Die Audiowiedergabe konnte nicht gestartet werden. Versuche es erneut</string>
     <string name="pause">Pause</string>
     <string name="resume">Fortsetzen</string>
@@ -61,6 +61,7 @@
     <string name="purpose_sleep">Schlaf</string>
     <string name="purpose_focus">Konzentration</string>
     <string name="choose_scene">Szene auswählen</string>
+    <string name="choose_named_scene">Szene „%1$s“ auswählen</string>
     <string name="play_scene">%1$s abspielen</string>
     <string name="favorite_scene">%1$s zu Favoriten hinzufügen</string>
     <string name="unfavorite_scene">%1$s aus Favoriten entfernen</string>
@@ -78,6 +79,7 @@
     <string name="scene_limit">Du hast 100 gespeicherte Szenen. Lösche eine, um eine weitere zu speichern</string>
     <string name="scene_library_error">Die Szenen konnten nicht aktualisiert werden. Versuche es erneut</string>
     <string name="scene_actions">Szenenaktionen</string>
+    <string name="actions_for_scene">Aktionen für die Szene „%1$s“</string>
     <string name="amoled_theme">AMOLED-Hintergrund</string>
     <string name="choose_language">Sprache auswählen</string>
     <string name="language_description">Du kannst die Sprache hier jederzeit ändern</string>

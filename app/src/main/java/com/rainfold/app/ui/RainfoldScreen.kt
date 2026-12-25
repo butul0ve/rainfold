@@ -45,6 +45,7 @@ import com.rainfold.app.domain.SessionSettings
 import com.rainfold.app.localization.AppLanguage
 import com.rainfold.app.player.sceneTitle
 import com.rainfold.app.reminders.ReminderSettings
+import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -217,15 +218,16 @@ private fun LayerCard(
     content: @Composable () -> Unit = {},
 ) {
     val volumeLabel = stringResource(R.string.layer_volume, title)
+    val volumePercent = stringResource(R.string.percent_value, (volume * 100).roundToInt())
     val muteLabel = stringResource(if (muted) R.string.unmute_layer else R.string.mute_layer, title)
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(RainfoldTokens.size16),
             verticalArrangement = Arrangement.spacedBy(RainfoldTokens.size8)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             content()
-            Text("${stringResource(R.string.volume)}: ${stringResource(R.string.volume_percent, (volume * 100).toInt())}")
+            Text("${stringResource(R.string.volume)}: $volumePercent")
             Slider(value = volume, onValueChange = onVolume, enabled = enabled,
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = volumeLabel })
+                modifier = Modifier.fillMaxWidth().labeledProgress(volumeLabel, volumePercent))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(RainfoldTokens.size8)) {
                 FilterChip(selected = muted, onClick = onMute, enabled = enabled,
                     label = { Text(stringResource(if (muted) R.string.unmute else R.string.mute)) },

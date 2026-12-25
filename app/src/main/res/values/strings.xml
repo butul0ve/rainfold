@@ -13,7 +13,7 @@
     <string name="cabin_noise">Cabin hum</string>
     <string name="light_theme">Switch to light theme</string>
     <string name="dark_theme">Switch to dark theme</string>
-    <string name="volume_percent">%1$d%%</string>
+    <string name="percent_value">%1$d%%</string>
     <string name="audio_error">Audio could not start. Try playing again</string>
     <string name="pause">Pause</string>
     <string name="resume">Resume</string>
@@ -61,6 +61,7 @@
     <string name="purpose_sleep">Sleep</string>
     <string name="purpose_focus">Focus</string>
     <string name="choose_scene">Choose scene</string>
+    <string name="choose_named_scene">Choose %1$s</string>
     <string name="play_scene">Play %1$s</string>
     <string name="favorite_scene">Add %1$s to favorites</string>
     <string name="unfavorite_scene">Remove %1$s from favorites</string>
@@ -78,6 +79,7 @@
     <string name="scene_limit">You have 100 saved scenes. Delete one to save another</string>
     <string name="scene_library_error">Could not update scenes. Try again</string>
     <string name="scene_actions">Scene actions</string>
+    <string name="actions_for_scene">Actions for %1$s</string>
     <string name="amoled_theme">AMOLED background</string>
     <string name="choose_language">Choose your language</string>
     <string name="language_description">You can change the language here at any time</string>

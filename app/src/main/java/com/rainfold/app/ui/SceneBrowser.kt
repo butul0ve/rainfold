@@ -29,8 +29,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import com.rainfold.app.R
 import com.rainfold.app.domain.SceneLibrary
 import com.rainfold.app.domain.ScenePurpose
@@ -85,6 +88,8 @@ private fun SceneCard(scene: SoundScene, state: PlaybackScreenState, actions: Sc
     val favorite = scene.id in state.library.favorites
     val favoriteLabel = stringResource(if (favorite) R.string.unfavorite_scene else R.string.favorite_scene, title)
     val playLabel = stringResource(R.string.play_scene, title)
+    val chooseLabel = stringResource(R.string.choose_named_scene, title)
+    val actionsLabel = stringResource(R.string.actions_for_scene, title)
     var menu by remember { mutableStateOf(false) }
     var rename by remember { mutableStateOf(false) }
     var duplicate by remember { mutableStateOf(false) }
@@ -104,10 +109,14 @@ private fun SceneCard(scene: SoundScene, state: PlaybackScreenState, actions: Sc
                 Text(stringResource(R.string.play))
             }
             OutlinedButton(onClick = { onSelected(false) }, enabled = state.connected, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.choose_scene))
+                Text(stringResource(R.string.choose_scene),
+                    modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(chooseLabel) })
             }
             androidx.compose.foundation.layout.Box {
-                TextButton(onClick = { menu = true }, enabled = state.connected) { Text(stringResource(R.string.scene_actions)) }
+                TextButton(onClick = { menu = true }, enabled = state.connected) {
+                    Text(stringResource(R.string.scene_actions),
+                        modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(actionsLabel) })
+                }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.copy_scene)) }, enabled = canSave,
                         onClick = { menu = false; duplicate = true })
