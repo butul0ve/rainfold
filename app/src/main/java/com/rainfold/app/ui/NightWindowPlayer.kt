@@ -55,9 +55,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -66,6 +70,7 @@ import com.rainfold.app.domain.PlaybackState
 import com.rainfold.app.domain.SessionMode
 import com.rainfold.app.domain.timedSessionProgress
 import com.rainfold.app.localization.AppLanguage
+import kotlin.math.roundToInt
 import kotlin.time.Duration
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
@@ -139,7 +144,16 @@ internal fun NightWindowPlayer(
                         }
                     }
                     val waveformModifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).heightIn(min = 48.dp)
-                    val progressLabel = stringResource(R.string.player_session_progress)
+                    val accessibleProgress = (pendingSeek ?: progress)?.let { fraction ->
+                        val percent = (fraction * 100).roundToInt()
+                        // Only report range changes when the spoken percentage changes.
+                        waveformModifier.labeledProgress(
+                            stringResource(R.string.player_session_progress),
+                            stringResource(R.string.percent_value, percent),
+                        ).semantics {
+                            progressBarRangeInfo = ProgressBarRangeInfo(percent / 100f, 0f..1f)
+                        }
+                    } ?: waveformModifier
                     if (seekableProgress != null) {
                         Slider(
                             value = pendingSeek ?: seekableProgress,
@@ -148,16 +162,12 @@ internal fun NightWindowPlayer(
                                 pendingSeek?.let(onSeek)
                                 pendingSeek = null
                             },
-                            modifier = waveformModifier.semantics { contentDescription = progressLabel },
+                            modifier = accessibleProgress,
                             thumb = { Box(Modifier.size(12.dp).background(colors.primary, CircleShape)) },
                             track = { WaveformTrack(it.value, Modifier.fillMaxWidth()) },
                         )
                     } else {
-                        val semantics = if (progress != null) Modifier.semantics {
-                            contentDescription = progressLabel
-                            progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f)
-                        } else Modifier
-                        Box(waveformModifier.then(semantics), contentAlignment = Alignment.Center) {
+                        Box(accessibleProgress, contentAlignment = Alignment.Center) {
                             WaveformTrack(progress ?: 0f, Modifier.fillMaxWidth())
                         }
                     }
@@ -228,8 +238,14 @@ private fun PlayerHeader(
                 )
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.amoled_theme)) },
-                    trailingIcon = { Switch(checked = amoled, onCheckedChange = null) },
-                    onClick = { onOptions(false); onAmoled() },
+                    trailingIcon = {
+                        Switch(checked = amoled, onCheckedChange = null, modifier = Modifier.clearAndSetSemantics {})
+                    },
+                    onClick = onAmoled,
+                    modifier = Modifier.semantics {
+                        role = Role.Switch
+                        toggleableState = ToggleableState(amoled)
+                    },
                 )
             }
         }

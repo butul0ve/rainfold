@@ -13,7 +13,7 @@
     <string name="cabin_noise">客舱声</string>
     <string name="light_theme">切换到浅色主题</string>
     <string name="dark_theme">切换到深色主题</string>
-    <string name="volume_percent">%1$d%%</string>
+    <string name="percent_value">%1$d%%</string>
     <string name="audio_error">无法开始播放，请重试</string>
     <string name="pause">暂停</string>
     <string name="resume">继续</string>
@@ -61,6 +61,7 @@
     <string name="purpose_sleep">睡眠</string>
     <string name="purpose_focus">专注</string>
     <string name="choose_scene">选择场景</string>
+    <string name="choose_named_scene">选择场景「%1$s」</string>
     <string name="play_scene">播放%1$s</string>
     <string name="favorite_scene">将%1$s加入收藏</string>
     <string name="unfavorite_scene">将%1$s移出收藏</string>
@@ -78,6 +79,7 @@
     <string name="scene_limit">你已保存100个场景。请先删除一个，再保存新场景</string>
     <string name="scene_library_error">无法更新场景，请重试</string>
     <string name="scene_actions">场景操作</string>
+    <string name="actions_for_scene">场景「%1$s」的操作</string>
     <string name="amoled_theme">AMOLED 背景</string>
     <string name="choose_language">选择语言</string>
     <string name="language_description">你可以随时在这里更改语言</string>
