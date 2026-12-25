@@ -124,7 +124,8 @@ class PlaybackService : MediaSessionService() {
                     .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
                     .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC).build()
             )
-            .setWillPauseWhenDucked(true)
+            // Let Android lower the media volume for TalkBack and other duckable interruptions.
+            .setWillPauseWhenDucked(false)
             .setOnAudioFocusChangeListener({ change ->
                 if (!focusRequested) return@setOnAudioFocusChangeListener
                 when (change) {
@@ -133,8 +134,7 @@ class PlaybackService : MediaSessionService() {
                         if (focusPolicy.onGain()) dispatch(PlaybackCommand.Resume)
                     }
 
-                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
-                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
                         focusPolicy.onTransientLoss(clockSession.state() is PlaybackState.Playing)
                         hasFocus = false
                         dispatch(PlaybackCommand.Pause, abandonFocus = false)

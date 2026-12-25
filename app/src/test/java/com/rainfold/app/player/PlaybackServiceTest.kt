@@ -363,6 +363,33 @@ class PlaybackServiceTest {
     }
 
     @Test
+    fun `duckable focus loss keeps the session clock and output running`() {
+        val serviceController = Robolectric.buildService(PlaybackService::class.java).create()
+        val service = serviceController.get()
+        val output = BlockingOutput()
+        val engine = NoisePlayer({ output }, SystemClock::elapsedRealtime, {}, {}, { FloatArray(48_000) })
+        ReflectionHelpers.setField(service, "engine\$delegate", lazyOf(engine))
+        val clock = ReflectionHelpers.getField<PlaybackSession>(service, "clockSession")
+        try {
+            clock.configure(SessionSettings(duration = 30.minutes))
+            service.onGetSessionForTest().player.play()
+            assertTrue(output.writes.poll(5, TimeUnit.SECONDS) != null)
+
+            val audioManager = shadowOf(service.getSystemService(AudioManager::class.java))
+            val focusRequest = audioManager.lastAudioFocusRequest
+            assertFalse(focusRequest.audioFocusRequest.willPauseWhenDucked())
+            val remaining = (clock.state() as PlaybackState.Playing).remaining
+            focusRequest.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+
+            assertTrue((clock.state() as PlaybackState.Playing).remaining!! < remaining!!)
+            assertEquals(0, output.releases.get())
+        } finally {
+            serviceController.destroy()
+        }
+    }
+
+    @Test
     fun `seeking reuses the output and seeking to end releases a session paused by audio focus loss`() {
         val serviceController = Robolectric.buildService(PlaybackService::class.java).create()
         val service = serviceController.get()
