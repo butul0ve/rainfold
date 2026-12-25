@@ -1,10 +1,10 @@
 package com.rainfold.app.domain
 
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
 
 class AudioFocusPolicyTest {
     private var now = 0.seconds

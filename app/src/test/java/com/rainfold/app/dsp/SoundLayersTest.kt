@@ -2,11 +2,11 @@ package com.rainfold.app.dsp
 
 import com.rainfold.app.domain.NoiseMix
 import com.rainfold.app.domain.NoiseType
-import kotlin.math.abs
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 class SoundLayersTest {
     private fun constant(value: Float) = object : NoiseGenerator {
@@ -14,7 +14,7 @@ class SoundLayersTest {
     }
 
     private fun mixer(rain: NoiseGenerator = constant(1f), base: Float = 1f) = SoundLayerMixer(
-        rain, 1000, Array(3) { constant(base) },
+        rain, 1000, Array(NoiseType.entries.size) { constant(base) },
     )
 
     private fun SoundLayerMixer.settle(mix: NoiseMix): Float {
@@ -88,7 +88,7 @@ class SoundLayersTest {
         var mix = NoiseMix(noiseVolume = 1f, rainEnabled = true, rainVolume = 1f)
         mixer.settle(mix)
         repeat(500) { index ->
-            mix = mix.copy(noiseType = NoiseType.entries[index % 3])
+            mix = mix.copy(noiseType = NoiseType.entries[index % NoiseType.entries.size])
             mixer.update(mix)
             repeat(7) { assertEquals(0.8f, mixer.nextSample(), 0.00001f) }
         }

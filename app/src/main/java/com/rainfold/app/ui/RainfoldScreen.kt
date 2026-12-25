@@ -1,25 +1,22 @@
 package com.rainfold.app.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -32,28 +29,28 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.rainfold.app.R
-import com.rainfold.app.domain.SceneLibrary
-import com.rainfold.app.domain.ScenePurpose
-import com.rainfold.app.player.sceneTitle
-import com.rainfold.app.player.descriptionResource
-import androidx.compose.ui.platform.LocalContext
 import com.rainfold.app.domain.NoiseType
 import com.rainfold.app.domain.PlaybackState
-import com.rainfold.app.domain.SessionSettings
+import com.rainfold.app.domain.SceneLibrary
+import com.rainfold.app.domain.ScenePurpose
 import com.rainfold.app.domain.SessionMode
-import com.rainfold.app.reminders.ReminderSettings
+import com.rainfold.app.domain.SessionSettings
 import com.rainfold.app.localization.AppLanguage
+import com.rainfold.app.player.sceneTitle
+import com.rainfold.app.reminders.ReminderSettings
+import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun RainfoldScreen(
     state: PlaybackScreenState,
@@ -74,49 +71,41 @@ fun RainfoldScreen(
     onLanguageSelected: (AppLanguage) -> Unit,
     onModeSelected: (SessionMode) -> Unit,
     onReminderChanged: (ReminderSettings) -> Unit,
+    onSeek: (Float) -> Unit,
 ) {
     var menu by rememberSaveable { mutableStateOf(false) }
     var addSound by rememberSaveable { mutableStateOf(false) }
+    var mixer by rememberSaveable { mutableStateOf(false) }
     var scenes by rememberSaveable { mutableStateOf(false) }
     var saveScene by rememberSaveable { mutableStateOf(false) }
     var timer by rememberSaveable { mutableStateOf(false) }
     var languageDialog by rememberSaveable { mutableStateOf(false) }
     val selectedScene = state.library.selected
     val idle = state.playback is PlaybackState.Idle
-    RainfoldTheme(darkTheme = isSystemInDarkTheme(), amoled = state.amoled) {
-        val sleeping = (state.settings.mode == SessionMode.SLEEP ||
-            (state.settings.mode == SessionMode.CUSTOM && selectedScene?.purpose == ScenePurpose.SLEEP)) && state.playback is PlaybackState.Playing
-        val tint = if (state.settings.mode == SessionMode.FOCUS ||
-            (state.settings.mode == SessionMode.CUSTOM && selectedScene?.purpose == ScenePurpose.FOCUS)) MaterialTheme.colorScheme.tertiaryContainer
-            else MaterialTheme.colorScheme.primaryContainer
-        val backdrop = if (state.amoled) Modifier else Modifier.background(Brush.verticalGradient(listOf(
-            tint.copy(alpha = if (sleeping) 0.12f else 0.35f), MaterialTheme.colorScheme.surface,
-        )))
+    val atmosphere = SceneAtmosphere.forScene(selectedScene)
+    RainfoldTheme(atmosphere, state.amoled) {
         Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().then(backdrop).safeDrawingPadding()) {
-                Column(
-                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                        .padding(RainfoldTokens.size24),
-                    verticalArrangement = Arrangement.spacedBy(RainfoldTokens.size16),
-                ) {
-                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.displaySmall)
-                    val sceneTitle = selectedScene?.let { LocalContext.current.sceneTitle(it) } ?: stringResource(R.string.custom_mix)
-                    Text(if (selectedScene != null && selectedScene.mix != state.mix) stringResource(R.string.scene_modified, sceneTitle) else sceneTitle,
-                        style = MaterialTheme.typography.headlineMedium)
-                    selectedScene?.let { Text(purposeLabel(it.purpose), style = MaterialTheme.typography.labelLarge) }
-                    selectedScene?.descriptionResource()?.let {
-                        Text(stringResource(it), style = MaterialTheme.typography.bodyMedium)
-                    }
-                    OutlinedButton(onClick = { scenes = true }, enabled = state.connected, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.scenes))
-                    }
-                    Text(stringResource(when (state.playback) {
-                        is PlaybackState.Playing -> R.string.playing
-                        is PlaybackState.Paused -> R.string.paused
-                        else -> R.string.ready
-                    }))
-                    Text(sessionTimeLabel(state))
-                    SessionModeControls(state, onModeSelected, onPlaybackToggle, onStop)
+            val sceneTitle = selectedScene?.let { LocalContext.current.sceneTitle(it) }
+                ?: stringResource(R.string.custom_mix)
+            val title = if (selectedScene != null && selectedScene.mix != state.mix) {
+                stringResource(R.string.scene_modified, sceneTitle)
+            } else sceneTitle
+            val layers = buildList {
+                if (!state.mix.noiseMuted) add(noiseLabel(state.mix.noiseType))
+                if (state.mix.rainEnabled && !state.mix.rainMuted) add(stringResource(R.string.rain))
+            }.joinToString("  ·  ")
+            NightWindowPlayer(
+                state = state, atmosphere = atmosphere, title = title, layers = layers,
+                currentLanguage = currentLanguage, optionsOpen = menu, scenesOpen = scenes,
+                onOptions = { menu = it }, onLanguage = { languageDialog = true },
+                onAmoled = onAmoledToggle, onToggle = onPlaybackToggle, onStop = onStop,
+                onSeek = onSeek,
+                onTimer = { timer = true }, onMix = { mixer = true }, onScenes = { scenes = it },
+            )
+            if (mixer) ExpandedRainfoldSheet(onDismissRequest = { mixer = false }) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(stringResource(R.string.player_mixer), style = MaterialTheme.typography.headlineSmall)
                     LayerCard(noiseLabel(state.mix.noiseType), state.mix.noiseVolume, state.mix.noiseMuted,
                         state.connected, onVolumeChange, onNoiseMute) {
                         SettingPicker(stringResource(R.string.sound), noiseLabel(state.mix.noiseType),
@@ -125,40 +114,20 @@ fun RainfoldScreen(
                             NoiseType.WHITE -> R.string.white_noise_description
                             NoiseType.PINK -> R.string.pink_noise_description
                             NoiseType.BROWN -> R.string.brown_noise_description
+                            NoiseType.CABIN -> R.string.cabin_noise_description
                         }), style = MaterialTheme.typography.bodySmall)
                     }
                     if (state.mix.rainEnabled) {
                         LayerCard(stringResource(R.string.rain), state.mix.rainVolume, state.mix.rainMuted,
                             state.connected, onRainVolumeChange, onRainMute, onRemoveRain)
+                    } else {
+                        OutlinedButton(onClick = { mixer = false; addSound = true }, enabled = state.connected,
+                            modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.add_sound)) }
                     }
-                    OutlinedButton(onClick = { addSound = true }, enabled = state.connected && !state.mix.rainEnabled,
-                        modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.add_sound))
-                    }
-                    Box {
-                        TextButton(onClick = { menu = true }, enabled = state.connected && !idle) {
-                            Text(stringResource(R.string.session_actions))
-                        }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.stop_session)) },
-                                onClick = { menu = false; onStop() })
-                        }
-                    }
-                    OutlinedButton(onClick = { timer = true }, enabled = state.connected, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.timer))
-                    }
-                    OutlinedButton(onClick = { saveScene = true },
+                    OutlinedButton(onClick = { mixer = false; saveScene = true },
                         enabled = state.connected && state.library.custom.size < SceneLibrary.MAX_CUSTOM_SCENES,
                         modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.save_scene)) }
-                    FilterChip(selected = state.amoled, onClick = onAmoledToggle,
-                        label = { Text(stringResource(R.string.amoled_theme)) })
-                    OutlinedButton(onClick = { languageDialog = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.language_setting, currentLanguage.nativeName))
-                    }
-                    if (state.sceneError) Text(stringResource(R.string.scene_library_error), color = MaterialTheme.colorScheme.error)
-                    if (state.audioFailed) Text(stringResource(R.string.audio_error), color = MaterialTheme.colorScheme.error)
                 }
-                PlaybackButton(state, onPlaybackToggle, Modifier.padding(RainfoldTokens.size16))
             }
             if (languageSelectionRequired || languageDialog) {
                 LanguageDialog(currentLanguage, languageSelectionRequired,
@@ -169,13 +138,12 @@ fun RainfoldScreen(
             if (saveScene) SceneNameDialog(stringResource(R.string.save_scene),
                 selectedScene?.let { LocalContext.current.sceneTitle(it) }.orEmpty(), selectedScene?.purpose ?: ScenePurpose.SLEEP,
                 onDismiss = { saveScene = false }, onSave = { name, purpose -> sceneActions.save(name, purpose); saveScene = false })
-            if (timer) ModalBottomSheet(onDismissRequest = { timer = false }) {
+            if (timer) ExpandedRainfoldSheet(onDismissRequest = { timer = false }) {
                 Column(Modifier.fillMaxWidth()) {
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(RainfoldTokens.size24),
                         verticalArrangement = Arrangement.spacedBy(RainfoldTokens.size16)) {
                         Text(stringResource(R.string.timer), style = MaterialTheme.typography.titleMedium)
                         if (!idle) Text(stringResource(R.string.settings_after_stop), style = MaterialTheme.typography.bodySmall)
-                        ModeTimerSettings(state, onConfigure, onReminderChanged)
                         SettingPicker(stringResource(R.string.timer),
                             state.settings.endAtMinute?.let { stringResource(R.string.end_at_value, it / 60, it % 60) }
                                 ?: state.settings.duration?.let { stringResource(R.string.minutes_value, it.inWholeMinutes) } ?: stringResource(R.string.no_timer),
@@ -190,12 +158,20 @@ fun RainfoldScreen(
                             state.connected && idle, listOf(0.seconds, 5.seconds, 10.seconds, 30.seconds, 60.seconds),
                             { stringResource(R.string.seconds_value, it.inWholeSeconds) },
                             { onConfigure(state.settings.copy(fadeOut = it)) })
+                        SessionModeControls(state, onModeSelected, onPlaybackToggle, onStop)
+                        ModeTimerSettings(state, onConfigure, onReminderChanged)
                     }
-                    PlaybackButton(state, onPlaybackToggle, Modifier.padding(RainfoldTokens.size16))
+                    Button(
+                        onClick = if (idle) onPlaybackToggle else onStop,
+                        enabled = state.connected,
+                        modifier = Modifier.padding(RainfoldTokens.size16).fillMaxWidth().heightIn(min = RainfoldTokens.size56),
+                    ) {
+                        Text(stringResource(if (idle) R.string.play else R.string.stop_session))
+                    }
                 }
             }
             if (addSound) {
-                ModalBottomSheet(onDismissRequest = { addSound = false }) {
+                ExpandedRainfoldSheet(onDismissRequest = { addSound = false; mixer = true }) {
                     Column(Modifier.fillMaxWidth()) {
                         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
                             .padding(RainfoldTokens.size24),
@@ -205,7 +181,7 @@ fun RainfoldScreen(
                             Text(stringResource(R.string.rain_description))
                             Text(stringResource(R.string.rain_credit), style = MaterialTheme.typography.bodySmall)
                             Text(stringResource(R.string.add_sound_hint), style = MaterialTheme.typography.bodySmall)
-                            Button(onClick = { onAddRain(); addSound = false }, enabled = state.connected,
+                            Button(onClick = { onAddRain(); addSound = false; mixer = true }, enabled = state.connected,
                                 modifier = Modifier.fillMaxWidth()) {
                                 Text(stringResource(R.string.add_rain))
                             }
@@ -242,15 +218,16 @@ private fun LayerCard(
     content: @Composable () -> Unit = {},
 ) {
     val volumeLabel = stringResource(R.string.layer_volume, title)
+    val volumePercent = stringResource(R.string.percent_value, (volume * 100).roundToInt())
     val muteLabel = stringResource(if (muted) R.string.unmute_layer else R.string.mute_layer, title)
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(RainfoldTokens.size16),
             verticalArrangement = Arrangement.spacedBy(RainfoldTokens.size8)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             content()
-            Text("${stringResource(R.string.volume)}: ${stringResource(R.string.volume_percent, (volume * 100).toInt())}")
+            Text("${stringResource(R.string.volume)}: $volumePercent")
             Slider(value = volume, onValueChange = onVolume, enabled = enabled,
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = volumeLabel })
+                modifier = Modifier.fillMaxWidth().labeledProgress(volumeLabel, volumePercent))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(RainfoldTokens.size8)) {
                 FilterChip(selected = muted, onClick = onMute, enabled = enabled,
                     label = { Text(stringResource(if (muted) R.string.unmute else R.string.mute)) },
@@ -292,4 +269,5 @@ private fun noiseLabel(type: NoiseType): String = stringResource(when (type) {
     NoiseType.WHITE -> R.string.white_noise
     NoiseType.PINK -> R.string.pink_noise
     NoiseType.BROWN -> R.string.brown_noise
+    NoiseType.CABIN -> R.string.cabin_noise
 })

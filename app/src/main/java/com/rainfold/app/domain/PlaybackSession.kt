@@ -1,7 +1,7 @@
 package com.rainfold.app.domain
 
-import kotlin.time.Duration
 import java.time.ZonedDateTime
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
 /** Without a duration or end time the session is endless. Fades belong to the audio renderer. */
@@ -32,6 +32,9 @@ sealed interface PlaybackCommand {
     data object Pause : PlaybackCommand
     data object Resume : PlaybackCommand
     data object Stop : PlaybackCommand
+    data class Seek(val fraction: Float) : PlaybackCommand {
+        init { require(fraction in 0f..1f) }
+    }
     data class UpdateMix(val mix: NoiseMix) : PlaybackCommand
 }
 
@@ -53,6 +56,11 @@ class PlaybackSession(
     private var elapsed = Duration.ZERO
     private var startedAt = Duration.ZERO
     private var fixedDeadline: Duration? = null
+    private var startedWithLength: Duration? = null
+
+    /** Initial countdown length for UI progress; fixed-end sessions use the resolved deadline. */
+    val timedSessionLength: Duration?
+        get() = if (status == Status.IDLE) null else startedWithLength
     private var completion: SessionCompletion? = null
     val hasCompletion: Boolean get() = completion != null
 
@@ -76,11 +84,9 @@ class PlaybackSession(
             ?: activeSettings.duration?.let { (it - played).coerceAtLeast(Duration.ZERO) }
         if (status != Status.IDLE && remaining == Duration.ZERO &&
             (status == Status.PLAYING || fixedDeadline != null)) {
-            status = Status.IDLE
             completion = SessionCompletion(activeSettings,
                 fixedDeadline ?: (startedAt + checkNotNull(activeSettings.duration) - elapsed))
-            sessionSettings = null
-            fixedDeadline = null
+            stop()
         }
         return when (status) {
             Status.IDLE -> PlaybackState.Idle
@@ -104,6 +110,7 @@ class PlaybackSession(
                 elapsed = Duration.ZERO
                 startedAt = at
                 fixedDeadline = activeSettings.endAtMinute?.let { at + LocalSessionTime.until(it, wallNow()) }
+                startedWithLength = fixedDeadline?.minus(at) ?: activeSettings.duration
                 status = Status.PLAYING
             }
 
@@ -117,16 +124,27 @@ class PlaybackSession(
                 status = Status.PLAYING
             }
 
-            PlaybackCommand.Stop -> {
-                status = Status.IDLE
-                elapsed = Duration.ZERO
-                fixedDeadline = null
-                sessionSettings = null
+            PlaybackCommand.Stop -> stop()
+
+            is PlaybackCommand.Seek -> if (status != Status.IDLE) {
+                activeSettings.duration?.let { duration ->
+                    elapsed = duration * command.fraction.toDouble()
+                    startedAt = at
+                    // Dragging to the end is a manual stop without a Focus completion.
+                    if (elapsed == duration) stop()
+                }
             }
 
             is PlaybackCommand.UpdateMix -> mix = command.mix
         }
         return PlaybackTransition(previous, state(at))
+    }
+
+    private fun stop() {
+        status = Status.IDLE
+        elapsed = Duration.ZERO
+        fixedDeadline = null
+        sessionSettings = null
     }
 
     private enum class Status { IDLE, PLAYING, PAUSED }

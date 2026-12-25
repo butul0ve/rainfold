@@ -40,8 +40,8 @@ import com.rainfold.app.R
 import com.rainfold.app.domain.PlaybackState
 import com.rainfold.app.domain.SessionMode
 import com.rainfold.app.domain.SessionSettings
-import com.rainfold.app.reminders.ReminderSettings
 import com.rainfold.app.player.sceneTitle
+import com.rainfold.app.reminders.ReminderSettings
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 

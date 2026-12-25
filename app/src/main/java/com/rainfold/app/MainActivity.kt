@@ -39,35 +39,50 @@ class MainActivity : AppCompatActivity() {
         setContent {
             var languageRequired by remember { mutableStateOf(languageSettings.selectionRequired) }
             var currentLanguage by remember {
-                mutableStateOf(AppLanguage.fromTag(resources.configuration.locales[0].toLanguageTag()) ?: AppLanguage.ENGLISH)
+                mutableStateOf(
+                    AppLanguage.fromTag(resources.configuration.locales[0].toLanguageTag())
+                        ?: AppLanguage.ENGLISH
+                )
             }
             val viewModel: PlaybackViewModel = viewModel()
             val state by viewModel.state.collectAsStateWithLifecycle()
+            val sceneActions = SceneActions(
+                select = viewModel::selectScene,
+                save = viewModel::saveScene,
+                rename = viewModel::renameScene,
+                copy = viewModel::copyScene,
+                delete = viewModel::deleteScene,
+                favorite = viewModel::favoriteScene
+            )
             RainfoldScreen(
                 state,
-                viewModel::selectNoise,
-                viewModel::togglePlayback,
-                viewModel::setVolume,
-                viewModel::stop,
-                viewModel::configure,
-                viewModel::setRainVolume,
-                viewModel::toggleNoiseMute,
-                viewModel::toggleRainMute,
-                viewModel::addRain,
-                viewModel::removeRain,
-                SceneActions(viewModel::selectScene, viewModel::saveScene, viewModel::renameScene,
-                    viewModel::copyScene, viewModel::deleteScene, viewModel::favoriteScene),
-                viewModel::toggleAmoled,
-                currentLanguage,
-                languageRequired,
-                { language ->
+                onSelect = viewModel::selectNoise,
+                onPlaybackToggle = viewModel::togglePlayback,
+                onVolumeChange = viewModel::setVolume,
+                onStop = viewModel::stop,
+                onConfigure = viewModel::configure,
+                onRainVolumeChange = viewModel::setRainVolume,
+                onNoiseMute = viewModel::toggleNoiseMute,
+                onRainMute = viewModel::toggleRainMute,
+                onAddRain = viewModel::addRain,
+                onRemoveRain = viewModel::removeRain,
+                sceneActions = sceneActions,
+                onAmoledToggle = viewModel::toggleAmoled,
+                currentLanguage = currentLanguage,
+                languageSelectionRequired = languageRequired,
+                onLanguageSelected = { language ->
                     languageSettings.select(language)
                     currentLanguage = language
                     languageRequired = false
-                    AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language.tag))
+                    AppCompatDelegate.setApplicationLocales(
+                        LocaleListCompat.forLanguageTags(
+                            language.tag
+                        )
+                    )
                 },
-                viewModel::selectMode,
-                viewModel::configureReminder,
+                onModeSelected = viewModel::selectMode,
+                onReminderChanged = viewModel::configureReminder,
+                onSeek = viewModel::seekSession,
             )
         }
     }

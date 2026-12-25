@@ -1,11 +1,11 @@
 package com.rainfold.app.ui
 
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -16,7 +16,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -30,14 +29,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import com.rainfold.app.R
 import com.rainfold.app.domain.SceneLibrary
 import com.rainfold.app.domain.ScenePurpose
 import com.rainfold.app.domain.SoundScene
-import com.rainfold.app.player.sceneTitle
 import com.rainfold.app.player.descriptionResource
+import com.rainfold.app.player.sceneTitle
 
 class SceneActions(
     val select: (String, Boolean) -> Unit,
@@ -57,7 +59,7 @@ internal fun SceneBrowser(
     onPlaybackToggle: () -> Unit,
 ) {
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ExpandedRainfoldSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth()) {
             LazyColumn(Modifier.weight(1f, fill = false).padding(horizontal = RainfoldTokens.size24),
                 verticalArrangement = Arrangement.spacedBy(RainfoldTokens.size16)) {
@@ -86,6 +88,8 @@ private fun SceneCard(scene: SoundScene, state: PlaybackScreenState, actions: Sc
     val favorite = scene.id in state.library.favorites
     val favoriteLabel = stringResource(if (favorite) R.string.unfavorite_scene else R.string.favorite_scene, title)
     val playLabel = stringResource(R.string.play_scene, title)
+    val chooseLabel = stringResource(R.string.choose_named_scene, title)
+    val actionsLabel = stringResource(R.string.actions_for_scene, title)
     var menu by remember { mutableStateOf(false) }
     var rename by remember { mutableStateOf(false) }
     var duplicate by remember { mutableStateOf(false) }
@@ -105,10 +109,14 @@ private fun SceneCard(scene: SoundScene, state: PlaybackScreenState, actions: Sc
                 Text(stringResource(R.string.play))
             }
             OutlinedButton(onClick = { onSelected(false) }, enabled = state.connected, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.choose_scene))
+                Text(stringResource(R.string.choose_scene),
+                    modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(chooseLabel) })
             }
             androidx.compose.foundation.layout.Box {
-                TextButton(onClick = { menu = true }, enabled = state.connected) { Text(stringResource(R.string.scene_actions)) }
+                TextButton(onClick = { menu = true }, enabled = state.connected) {
+                    Text(stringResource(R.string.scene_actions),
+                        modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(actionsLabel) })
+                }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.copy_scene)) }, enabled = canSave,
                         onClick = { menu = false; duplicate = true })

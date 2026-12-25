@@ -8,7 +8,7 @@ class SoundLayerMixer(
     private val rain: NoiseGenerator,
     sampleRate: Int = 48_000,
     private val noise: Array<NoiseGenerator> = arrayOf(
-        WhiteNoiseGenerator(), PinkNoiseGenerator(), BrownNoiseGenerator(),
+        WhiteNoiseGenerator(), PinkNoiseGenerator(), BrownNoiseGenerator(), CabinNoiseGenerator(sampleRate),
     ),
 ) {
     private val transitionFrames = (sampleRate / 20).coerceAtLeast(1)
