@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.LocaleList
+import android.view.KeyEvent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -33,7 +34,6 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.action.ViewActions.click as viewClick
 import androidx.test.espresso.matcher.RootMatchers.withDecorView
 import androidx.test.espresso.matcher.ViewMatchers.hasDescendant
@@ -96,8 +96,8 @@ class NightWindowUiTest {
 
     @Test fun switchScenesAndEditTheRainLayer() {
         openScenes()
-        pressBack()
-        node(sheetHeading(R.string.scenes)).assertDoesNotExist()
+        pressSystemBack()
+        awaitAbsent(sheetHeading(R.string.scenes))
         node(text(R.string.player_tab)).assertIsSelected()
 
         chooseScene(R.string.scene_quiet_focus)
@@ -113,8 +113,8 @@ class NightWindowUiTest {
         )
         awaitEnabled(description(R.string.mute_layer, rain)).performScrollTo().performClick()
         await(description(R.string.unmute_layer, rain) and selected).performScrollTo().assertIsDisplayed()
-        pressBack()
-        node(sheetHeading(R.string.player_mixer)).assertDoesNotExist()
+        pressSystemBack()
+        awaitAbsent(sheetHeading(R.string.player_mixer))
         await(text(R.string.scene_modified, string(R.string.scene_quiet_focus))).assertIsDisplayed()
         node(text(R.string.ready)).performScrollTo().assertIsDisplayed()
 
@@ -123,13 +123,13 @@ class NightWindowUiTest {
         awaitEnabled(button(R.string.add_sound)).performScrollTo().performClick()
         await(text(R.string.environment)).assertIsDisplayed()
         awaitEnabled(button(R.string.add_rain)).performScrollTo().assertIsDisplayed()
-        pressBack()
+        pressSystemBack()
         await(sheetHeading(R.string.player_mixer)).assertIsDisplayed()
         node(text(R.string.environment)).assertDoesNotExist()
         awaitEnabled(button(R.string.add_sound)).performScrollTo().performClick()
         awaitEnabled(button(R.string.add_rain)).performScrollTo().performClick()
         awaitEnabled(button(R.string.remove_rain)).performScrollTo().assertIsDisplayed()
-        pressBack()
+        pressSystemBack()
         await(text(R.string.scene_modified, string(R.string.scene_deep_sleep))).assertIsDisplayed()
         node(transport(R.string.play)).assertIsEnabled()
     }
@@ -394,8 +394,18 @@ class NightWindowUiTest {
     }
 
     private fun closeTimer() {
-        pressBack()
-        node(sheetHeading(R.string.timer)).assertDoesNotExist()
+        pressSystemBack()
+        awaitAbsent(sheetHeading(R.string.timer))
+    }
+
+    private fun pressSystemBack() {
+        compose.waitForIdle()
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.waitForIdle()
+    }
+
+    private fun awaitAbsent(matcher: SemanticsMatcher) {
+        compose.waitUntil(10_000) { compose.onAllNodes(matcher).fetchSemanticsNodes().isEmpty() }
     }
 
     private fun selectDuration(minutes: Int, currentValue: String = string(R.string.no_timer)) {
