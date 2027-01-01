@@ -6,9 +6,19 @@ on:
   workflow_dispatch:
     inputs:
       scenario:
-        description: Single scenario name (leave empty for full smoke suite)
-        required: false
-        default: ''
+        description: Single scenario name (select 'all' for full smoke suite)
+        type: choice
+        default: all
+        options:
+          - all
+          - first_launch
+          - player
+          - mixer
+          - scenes_library
+          - scenes_custom
+          - timer_modes
+          - settings_navigation
+          - layout_configs
       include_instrumentation:
         description: Also run compatible Compose instrumentation subset via am instrument
         type: boolean
@@ -48,15 +58,19 @@ jobs:
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"'
 
       - name: Install Android CLI (Linux x64)
+        # Note: Google currently publishes Android CLI via a rolling latest install script while
+        # APKSim is experimental; pin to a versioned tarball + SHA-256 once stable releases ship.
         run: |
           curl -fsSL https://dl.google.com/android/cli/latest/linux_x86_64/install.sh | bash
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           ANDROID_CLI_APKSIM=1 "$HOME/.local/bin/android" --no-metrics apksim -- version
 
       - name: Build debug APK(s)
+        env:
+          INCLUDE_INSTRUMENTATION: ${{ inputs.include_instrumentation }}
         run: |
           TASKS=(:app:assembleDebug)
-          if [[ "${{ inputs.include_instrumentation }}" == "true" ]]; then
+          if [[ "$INCLUDE_INSTRUMENTATION" == "true" ]]; then
             TASKS+=(:app:assembleDebugAndroidTest)
           fi
           ./gradlew "${TASKS[@]}" --no-daemon \
@@ -66,12 +80,14 @@ jobs:
       - name: Run APKSim smoke tests
         env:
           ANDROID_CLI_APKSIM: '1'
+          SCENARIO: ${{ inputs.scenario }}
+          INCLUDE_INSTRUMENTATION: ${{ inputs.include_instrumentation }}
         run: |
           ARGS=(--no-build --audio null --output-dir build/apksim-reports/ci)
-          if [[ -n "${{ inputs.scenario }}" ]]; then
-            ARGS+=(--scenario "${{ inputs.scenario }}")
+          if [[ -n "$SCENARIO" && "$SCENARIO" != "all" ]]; then
+            ARGS+=(--scenario "$SCENARIO")
           fi
-          if [[ "${{ inputs.include_instrumentation }}" == "true" ]]; then
+          if [[ "$INCLUDE_INSTRUMENTATION" == "true" ]]; then
             ARGS+=(--instrumentation)
           fi
           bash tools/apksim/run.sh "${ARGS[@]}"

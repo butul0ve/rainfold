@@ -57,14 +57,14 @@ done
 
 if [[ "$suite" == smoke && "$api" -ge 35 ]]; then
   # Cover Compose UI playback-stop flows that require a real Android AudioTrack implementation.
-  adb shell input keyevent KEYCODE_WAKEUP
-  adb shell wm dismiss-keyguard
   ui_methods=(
     timedPlaybackPausesSeeksAndResumes
     infinitePlaybackHasNoTimerOrSeekControl
     focusSettingsAndStoppingWithoutCompletion
   )
   for method in "${ui_methods[@]}"; do
+    adb shell input keyevent KEYCODE_WAKEUP
+    adb shell wm dismiss-keyguard
     report="emulator-results/NightWindowUiTest-$method.txt"
     adb shell am instrument -w -r -e class "com.rainfold.app.NightWindowUiTest#$method" \
       com.rainfold.app.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' | tee "$report"
