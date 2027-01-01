@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.LocaleList
+import android.view.KeyEvent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -33,7 +34,6 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.action.ViewActions.click as viewClick
 import androidx.test.espresso.matcher.RootMatchers.withDecorView
 import androidx.test.espresso.matcher.ViewMatchers.hasDescendant
@@ -96,12 +96,12 @@ class NightWindowUiTest {
 
     @Test fun switchScenesAndEditTheRainLayer() {
         openScenes()
-        pressBack()
-        node(sheetHeading(R.string.scenes)).assertDoesNotExist()
+        pressSystemBack()
+        awaitAbsent(sheetHeading(R.string.scenes))
         node(text(R.string.player_tab)).assertIsSelected()
 
         chooseScene(R.string.scene_quiet_focus)
-        node(text(R.string.ready)).assertIsDisplayed()
+        node(text(R.string.ready)).performScrollTo().assertIsDisplayed()
         node(transport(R.string.stop_session)).assertIsNotEnabled()
         openMix()
         val rain = string(R.string.rain)
@@ -113,23 +113,23 @@ class NightWindowUiTest {
         )
         awaitEnabled(description(R.string.mute_layer, rain)).performScrollTo().performClick()
         await(description(R.string.unmute_layer, rain) and selected).performScrollTo().assertIsDisplayed()
-        pressBack()
-        node(sheetHeading(R.string.player_mixer)).assertDoesNotExist()
+        pressSystemBack()
+        awaitAbsent(sheetHeading(R.string.player_mixer))
         await(text(R.string.scene_modified, string(R.string.scene_quiet_focus))).assertIsDisplayed()
-        node(text(R.string.ready)).assertIsDisplayed()
+        node(text(R.string.ready)).performScrollTo().assertIsDisplayed()
 
         chooseScene(R.string.scene_deep_sleep)
         openMix()
         awaitEnabled(button(R.string.add_sound)).performScrollTo().performClick()
         await(text(R.string.environment)).assertIsDisplayed()
         awaitEnabled(button(R.string.add_rain)).performScrollTo().assertIsDisplayed()
-        pressBack()
+        pressSystemBack()
         await(sheetHeading(R.string.player_mixer)).assertIsDisplayed()
         node(text(R.string.environment)).assertDoesNotExist()
         awaitEnabled(button(R.string.add_sound)).performScrollTo().performClick()
         awaitEnabled(button(R.string.add_rain)).performScrollTo().performClick()
         awaitEnabled(button(R.string.remove_rain)).performScrollTo().assertIsDisplayed()
-        pressBack()
+        pressSystemBack()
         await(text(R.string.scene_modified, string(R.string.scene_deep_sleep))).assertIsDisplayed()
         node(transport(R.string.play)).assertIsEnabled()
     }
@@ -237,26 +237,26 @@ class NightWindowUiTest {
 
         node(transport(R.string.play)).performClick()
         awaitEnabled(transport(R.string.pause))
-        await(text(R.string.player_time_left)).assertIsDisplayed()
-        await(countdown).assertIsDisplayed()
-        await(progress and setProgress).assertIsDisplayed()
+        await(text(R.string.player_time_left)).performScrollTo().assertIsDisplayed()
+        await(countdown).performScrollTo().assertIsDisplayed()
+        await(progress and setProgress).performScrollTo().assertIsDisplayed()
         assertProgress(progress) { it > 0f }
 
         node(transport(R.string.pause)).performClick()
         awaitEnabled(transport(R.string.resume))
-        await(text(R.string.paused)).assertIsDisplayed()
-        node(countdown).assertIsDisplayed()
-        node(progress and setProgress).performTouchInput { click(Offset(width * 0.6f, center.y)) }
+        await(text(R.string.paused)).performScrollTo().assertIsDisplayed()
+        node(countdown).performScrollTo().assertIsDisplayed()
+        node(progress and setProgress).performScrollTo().performTouchInput { click(Offset(width * 0.6f, center.y)) }
         assertProgress(progress) { it in 0.55f..0.65f }
-        await(countdownBetween(5 * 60, 7 * 60)).assertIsDisplayed()
+        await(countdownBetween(5 * 60, 7 * 60)).performScrollTo().assertIsDisplayed()
 
-        node(progress).performTouchInput {
+        node(progress).performScrollTo().performTouchInput {
             swipe(Offset(width * 0.6f, center.y), Offset(width * 0.3f, center.y))
         }
         val seekPosition = assertProgress(progress) { it in 0.25f..0.35f }
-        await(countdownBetween(9 * 60 + 30, 11 * 60 + 30)).assertIsDisplayed()
+        await(countdownBetween(9 * 60 + 30, 11 * 60 + 30)).performScrollTo().assertIsDisplayed()
         node(transport(R.string.resume)).performClick()
-        await(text(R.string.player_time_left)).assertIsDisplayed()
+        await(text(R.string.player_time_left)).performScrollTo().assertIsDisplayed()
         assertProgress(progress) { it > seekPosition }
 
         node(progress and setProgress).performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
@@ -268,18 +268,18 @@ class NightWindowUiTest {
     @Test fun infinitePlaybackHasNoTimerOrSeekControl() {
         openTimer()
         selectDuration(15)
-        awaitEnabled(timerValue(string(R.string.minutes_value, 15))).performClick()
+        awaitEnabled(timerValue(string(R.string.minutes_value, 15))).performScrollTo().performClick()
         awaitEnabled(button(R.string.no_timer)).performClick()
         awaitEnabled(timerValue(string(R.string.no_timer)))
         closeTimer()
 
         node(transport(R.string.play)).performClick()
         awaitEnabled(transport(R.string.pause))
-        await(text(R.string.playing)).assertIsDisplayed()
+        await(text(R.string.playing)).performScrollTo().assertIsDisplayed()
         assertNoTimerOrSeek()
         node(transport(R.string.pause)).performClick()
         awaitEnabled(transport(R.string.resume))
-        await(text(R.string.paused)).assertIsDisplayed()
+        await(text(R.string.paused)).performScrollTo().assertIsDisplayed()
         assertNoTimerOrSeek()
         node(transport(R.string.resume)).performClick()
         awaitEnabled(transport(R.string.pause))
@@ -330,7 +330,7 @@ class NightWindowUiTest {
         awaitEnabled(breakOff).performScrollTo().performClick()
         awaitEnabled(button(R.string.minutes_value, 3)).performClick()
         val breakLength = setting(R.string.focus_break, string(R.string.minutes_value, 3))
-        awaitEnabled(breakLength).assertIsDisplayed()
+        awaitEnabled(breakLength).performScrollTo().assertIsDisplayed()
         closeTimer()
 
         node(transport(R.string.play)).performClick()
@@ -394,8 +394,18 @@ class NightWindowUiTest {
     }
 
     private fun closeTimer() {
-        pressBack()
-        node(sheetHeading(R.string.timer)).assertDoesNotExist()
+        pressSystemBack()
+        awaitAbsent(sheetHeading(R.string.timer))
+    }
+
+    private fun pressSystemBack() {
+        compose.waitForIdle()
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+        compose.waitForIdle()
+    }
+
+    private fun awaitAbsent(matcher: SemanticsMatcher) {
+        compose.waitUntil(10_000) { compose.onAllNodes(matcher).fetchSemanticsNodes().isEmpty() }
     }
 
     private fun selectDuration(minutes: Int, currentValue: String = string(R.string.no_timer)) {
@@ -421,7 +431,7 @@ class NightWindowUiTest {
 
     private fun awaitIdle() {
         awaitEnabled(transport(R.string.play)).assertIsDisplayed()
-        await(text(R.string.ready)).assertIsDisplayed()
+        await(text(R.string.ready)).performScrollTo().assertIsDisplayed()
         node(transport(R.string.stop_session)).assertIsNotEnabled()
     }
 

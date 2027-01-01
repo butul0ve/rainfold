@@ -54,3 +54,20 @@ for method in "${methods[@]}"; do
   # am instrument can exit successfully after an assertion failure or an empty run.
   grep -Fxq 'OK (1 test)' "$report"
 done
+
+if [[ "$suite" == smoke && "$api" -ge 35 ]]; then
+  # Cover Compose UI playback-stop flows that require a real Android AudioTrack implementation.
+  ui_methods=(
+    timedPlaybackPausesSeeksAndResumes
+    infinitePlaybackHasNoTimerOrSeekControl
+    focusSettingsAndStoppingWithoutCompletion
+  )
+  for method in "${ui_methods[@]}"; do
+    adb shell input keyevent KEYCODE_WAKEUP
+    adb shell wm dismiss-keyguard
+    report="emulator-results/NightWindowUiTest-$method.txt"
+    adb shell am instrument -w -r -e class "com.rainfold.app.NightWindowUiTest#$method" \
+      com.rainfold.app.test/androidx.test.runner.AndroidJUnitRunner | tr -d '\r' | tee "$report"
+    grep -Fxq 'OK (1 test)' "$report"
+  done
+fi
