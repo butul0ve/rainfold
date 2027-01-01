@@ -99,6 +99,17 @@ The run's **Artifacts** section provides `rainfold-debug` (APK, only when verifi
 
 Every Sunday at 01:17 UTC the workflow tests `develop` on API 35. It plays Quiet Focus for two hours, samples the AudioTrack playback head and rendered PCM, fails on sustained underruns or slow playback, and checks that timer expiry releases the track and playback wake lock. GitHub activates the schedule once the workflow is on the default branch. For manual runs select `smoke` or `weekly`. Each `playback-api-<API>` artifact contains the instrumentation results, emulator log and audio diagnostics for three days.
 
+### Fast local UI smoke tests (APKSim, experimental)
+
+For rapid headless UI checks without an Android Emulator or connected phone, run the APKSim smoke suite with Android CLI (`ANDROID_CLI_APKSIM=1`):
+
+```bash
+bash tools/apksim/run.sh
+bash tools/apksim/run.sh --no-build --scenario mixer
+```
+
+Reports, screenshots and logs are written under `build/apksim-reports/`. See [docs/testing/APKSIM.md](docs/testing/APKSIM.md) for setup, tool comparison, benchmarks, limitations and the manual-only CI draft ([`.github/workflows/apksim-smoke.yml`](.github/workflows/apksim-smoke.yml)). APKSim checks complement unit tests and never close physical-device or emulator acceptance items below.
+
 ### Verification status
 
 Local verification of `develop` at `6af0182` (15 December 2026) completed with **163 passing unit tests, including Robolectric on API 26, 33 and 35, with no failures, errors or skips**. The debug APK build and Android Lint tasks succeeded; lint reported 0 errors and 24 warnings, 12 of them about newer available versions of dependencies, build tools or SDK levels. The suite covers the Sleep/Focus service and bedtime reminder tests, Night Window session progress and seeking, the cabin hum generator, scene palettes, idle sticky-restart cleanup, launcher quick playback and the background reminder language. All 123 string keys are present in English, Russian, German and Simplified Chinese, and the built APK has no INTERNET permission. The run used the command above with the CI memory settings on JDK 21; no device or emulator was used, so the instrumentation suites did not run. Device and listening acceptance for stages 1–4 remains open.
