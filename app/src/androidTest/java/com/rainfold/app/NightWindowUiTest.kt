@@ -237,26 +237,26 @@ class NightWindowUiTest {
 
         node(transport(R.string.play)).performClick()
         awaitEnabled(transport(R.string.pause))
-        await(text(R.string.player_time_left)).assertIsDisplayed()
-        await(countdown).assertIsDisplayed()
-        await(progress and setProgress).assertIsDisplayed()
+        await(text(R.string.player_time_left)).performScrollTo().assertIsDisplayed()
+        await(countdown).performScrollTo().assertIsDisplayed()
+        await(progress and setProgress).performScrollTo().assertIsDisplayed()
         assertProgress(progress) { it > 0f }
 
         node(transport(R.string.pause)).performClick()
         awaitEnabled(transport(R.string.resume))
-        await(text(R.string.paused)).assertIsDisplayed()
-        node(countdown).assertIsDisplayed()
-        node(progress and setProgress).performTouchInput { click(Offset(width * 0.6f, center.y)) }
+        await(text(R.string.paused)).performScrollTo().assertIsDisplayed()
+        node(countdown).performScrollTo().assertIsDisplayed()
+        node(progress and setProgress).performScrollTo().performTouchInput { click(Offset(width * 0.6f, center.y)) }
         assertProgress(progress) { it in 0.55f..0.65f }
-        await(countdownBetween(5 * 60, 7 * 60)).assertIsDisplayed()
+        await(countdownBetween(5 * 60, 7 * 60)).performScrollTo().assertIsDisplayed()
 
-        node(progress).performTouchInput {
+        node(progress).performScrollTo().performTouchInput {
             swipe(Offset(width * 0.6f, center.y), Offset(width * 0.3f, center.y))
         }
         val seekPosition = assertProgress(progress) { it in 0.25f..0.35f }
-        await(countdownBetween(9 * 60 + 30, 11 * 60 + 30)).assertIsDisplayed()
+        await(countdownBetween(9 * 60 + 30, 11 * 60 + 30)).performScrollTo().assertIsDisplayed()
         node(transport(R.string.resume)).performClick()
-        await(text(R.string.player_time_left)).assertIsDisplayed()
+        await(text(R.string.player_time_left)).performScrollTo().assertIsDisplayed()
         assertProgress(progress) { it > seekPosition }
 
         node(progress and setProgress).performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
@@ -268,18 +268,18 @@ class NightWindowUiTest {
     @Test fun infinitePlaybackHasNoTimerOrSeekControl() {
         openTimer()
         selectDuration(15)
-        awaitEnabled(timerValue(string(R.string.minutes_value, 15))).performClick()
+        awaitEnabled(timerValue(string(R.string.minutes_value, 15))).performScrollTo().performClick()
         awaitEnabled(button(R.string.no_timer)).performClick()
         awaitEnabled(timerValue(string(R.string.no_timer)))
         closeTimer()
 
         node(transport(R.string.play)).performClick()
         awaitEnabled(transport(R.string.pause))
-        await(text(R.string.playing)).assertIsDisplayed()
+        await(text(R.string.playing)).performScrollTo().assertIsDisplayed()
         assertNoTimerOrSeek()
         node(transport(R.string.pause)).performClick()
         awaitEnabled(transport(R.string.resume))
-        await(text(R.string.paused)).assertIsDisplayed()
+        await(text(R.string.paused)).performScrollTo().assertIsDisplayed()
         assertNoTimerOrSeek()
         node(transport(R.string.resume)).performClick()
         awaitEnabled(transport(R.string.pause))
@@ -330,7 +330,7 @@ class NightWindowUiTest {
         awaitEnabled(breakOff).performScrollTo().performClick()
         awaitEnabled(button(R.string.minutes_value, 3)).performClick()
         val breakLength = setting(R.string.focus_break, string(R.string.minutes_value, 3))
-        awaitEnabled(breakLength).assertIsDisplayed()
+        awaitEnabled(breakLength).performScrollTo().assertIsDisplayed()
         closeTimer()
 
         node(transport(R.string.play)).performClick()
@@ -421,7 +421,7 @@ class NightWindowUiTest {
 
     private fun awaitIdle() {
         awaitEnabled(transport(R.string.play)).assertIsDisplayed()
-        await(text(R.string.ready)).assertIsDisplayed()
+        await(text(R.string.ready)).performScrollTo().assertIsDisplayed()
         node(transport(R.string.stop_session)).assertIsNotEnabled()
     }
 
