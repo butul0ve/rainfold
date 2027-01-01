@@ -79,6 +79,7 @@ fun RainfoldScreen(
     var scenes by rememberSaveable { mutableStateOf(false) }
     var saveScene by rememberSaveable { mutableStateOf(false) }
     var timer by rememberSaveable { mutableStateOf(false) }
+    var updates by rememberSaveable { mutableStateOf(false) }
     var languageDialog by rememberSaveable { mutableStateOf(false) }
     val selectedScene = state.library.selected
     val idle = state.playback is PlaybackState.Idle
@@ -98,6 +99,7 @@ fun RainfoldScreen(
                 state = state, atmosphere = atmosphere, title = title, layers = layers,
                 currentLanguage = currentLanguage, optionsOpen = menu, scenesOpen = scenes,
                 onOptions = { menu = it }, onLanguage = { languageDialog = true },
+                onUpdates = { updates = true },
                 onAmoled = onAmoledToggle, onToggle = onPlaybackToggle, onStop = onStop,
                 onSeek = onSeek,
                 onTimer = { timer = true }, onMix = { mixer = true }, onScenes = { scenes = it },
@@ -129,6 +131,7 @@ fun RainfoldScreen(
                         modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.save_scene)) }
                 }
             }
+            if (updates) UpdateDialog(onDismiss = { updates = false })
             if (languageSelectionRequired || languageDialog) {
                 LanguageDialog(currentLanguage, languageSelectionRequired,
                     onDismiss = { languageDialog = false },

@@ -36,6 +36,7 @@ android {
 }
 
 dependencies {
+    implementation(libs.play.app.update)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.appcompat)

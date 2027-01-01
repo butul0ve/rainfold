@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -70,6 +71,7 @@ import com.rainfold.app.domain.PlaybackState
 import com.rainfold.app.domain.SessionMode
 import com.rainfold.app.domain.timedSessionProgress
 import com.rainfold.app.localization.AppLanguage
+import com.rainfold.app.updates.installedFromPlay
 import kotlin.math.roundToInt
 import kotlin.time.Duration
 
@@ -85,6 +87,7 @@ internal fun NightWindowPlayer(
     scenesOpen: Boolean,
     onOptions: (Boolean) -> Unit,
     onLanguage: () -> Unit,
+    onUpdates: () -> Unit,
     onAmoled: () -> Unit,
     onToggle: () -> Unit,
     onStop: () -> Unit,
@@ -109,7 +112,7 @@ internal fun NightWindowPlayer(
             if (compactHeight) {
                 PlayerTransport(state, onToggle, onStop)
             } else {
-                PlayerHeader(currentLanguage, state.amoled, optionsOpen, onOptions, onLanguage, onAmoled)
+                PlayerHeader(currentLanguage, state.amoled, optionsOpen, onOptions, onLanguage, onUpdates, onAmoled)
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val artHeight = ((maxWidth - 36.dp) * .86f).coerceIn(200.dp, 320.dp)
@@ -120,7 +123,7 @@ internal fun NightWindowPlayer(
                     verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
                 ) {
                     if (compactHeight) {
-                        PlayerHeader(currentLanguage, state.amoled, optionsOpen, onOptions, onLanguage, onAmoled)
+                        PlayerHeader(currentLanguage, state.amoled, optionsOpen, onOptions, onLanguage, onUpdates, onAmoled)
                         PlayerSettings(state, onTimer, onMix)
                     }
                     NightWindow(atmosphere, Modifier.fillMaxWidth(), state.amoled) {
@@ -209,6 +212,7 @@ private fun PlayerHeader(
     optionsOpen: Boolean,
     onOptions: (Boolean) -> Unit,
     onLanguage: () -> Unit,
+    onUpdates: () -> Unit,
     onAmoled: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -247,6 +251,13 @@ private fun PlayerHeader(
                         toggleableState = ToggleableState(amoled)
                     },
                 )
+                val context = LocalContext.current
+                if (remember(context) { context.installedFromPlay() }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.check_updates)) },
+                        onClick = { onOptions(false); onUpdates() },
+                    )
+                }
             }
         }
     }

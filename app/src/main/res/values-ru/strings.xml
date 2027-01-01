@@ -124,4 +124,12 @@
     <string name="player_clock_hours">%1$d:%2$02d:%3$02d</string>
     <string name="player_session_progress">Прогресс сеанса</string>
     <string name="player_tab">Плеер</string>
+    <string name="check_updates">Проверить обновления</string>
+    <string name="checking_updates">Проверяем обновления в Google Play…</string>
+    <string name="update_available">В Google Play доступно обновление.</string>
+    <string name="no_updates">В Google Play нет доступных обновлений.</string>
+    <string name="update_failed">Не удалось проверить обновления. Попробуйте позже или откройте Google Play.</string>
+    <string name="store_unavailable">Не удалось открыть Google Play.</string>
+    <string name="open_store">Открыть Google Play</string>
+    <string name="dismiss_updates">Закрыть</string>
 </resources>
