@@ -187,7 +187,7 @@ Key takeaway from the side-by-side benchmark:
 
 - An experimental Linux x64 workflow is provided in [`.github/workflows/apksim-smoke.yml`](../../.github/workflows/apksim-smoke.yml) triggered **only** by manual `workflow_dispatch` (not attached to required PR checks).
 - Because APKSim is behind `ANDROID_CLI_APKSIM=1` and `droidsim 0.1.0-bazel` is pre-1.0, keep it non-blocking until Google stabilizes the Android CLI APKSim interface and fixes the `AudioTrack.pause()` blocking-write deadlock.
-- On GitHub Actions `ubuntu-24.04` (x86_64), APKSim runs natively without KVM or emulator boot overhead, making it a strong complement to unit tests (`android-ci.yml`) while `playback-emulator.yml` continues covering real AudioTrack, background controls, screen-off wake locks, and 2-hour endurance.
+- On GitHub Actions `ubuntu-24.04` (x86_64), APKSim runs natively without KVM or emulator boot overhead, making it a strong complement to unit tests (`android-ci.yml`) while `playback-emulator.yml` continues covering real AudioTrack, background controls, screen-off wake locks, 2-hour endurance, and (on API 35 smoke runs) the three playback-stop `NightWindowUiTest` cases (`timedPlaybackPausesSeeksAndResumes`, `infinitePlaybackHasNoTimerOrSeekControl`, `focusSettingsAndStoppingWithoutCompletion`).
 
 ## Autonomous AI-agent instructions
 
