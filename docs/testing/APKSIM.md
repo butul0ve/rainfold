@@ -43,7 +43,7 @@ Every run writes artifacts under `build/apksim-reports/<timestamp>/`:
 - `summary.md` — concise Markdown pass/fail table
 - `report.json` — structured timings, notes, metrics, and stack traces
 - `junit.xml` — JUnit XML for CI parsers
-- `screenshots/*.png` — per-step display captures (1080×2400 PNG)
+- `screenshots/*.png` — per-step display captures (PNG sized to the active device profile, e.g. 1080×2400, 720×1280, 1280×720)
 - `logs/<scenario>/*` — process stdout/stderr logs
 
 Exit codes: `0` = all passed, `1` = test failure, `2` = missing CLI/APK or build error.
@@ -103,7 +103,9 @@ Measured on Apple Silicon (M4 Pro, macOS arm64), `droidsim 0.1.0-bazel`, `--head
 | Parallel 3 scenarios (`first_launch`, `player`, `timer_modes`) | **5.55 s** vs **10.89 s** sequential (**1.96×** speedup) | — | — |
 | Parallel full 8-scenario suite (`--workers 3` / `--workers 4`) | **16.91 s** (`--workers 3`) / **16.65 s** (`--workers 4`), 8/8 pass | — | — |
 
-### 10-run stability benchmark (`--runs 10 --workers 1`)
+### 10-run stability benchmark (`--runs 10 --workers 1`, baseline 6-scenario suite)
+
+> Measured on the initial 6-scenario suite (before splitting `scenes` into `scenes_library`/`scenes_custom` and adding `layout_configs`). Subsequent parallel verification on the expanded 8-scenario suite passed **8/8 (100%)** in `16.91 s` (`--workers 3`) and `16.65 s` (`--workers 4`).
 
 - **Pass rate**: **60 / 60 scenarios passed (100.0%)** across 10 consecutive full runs (`455.45 s` total).
 - **Per-run wall time**: median **45.53 s** (min `45.29 s`, max `46.16 s`, spread `< 0.9 s`).

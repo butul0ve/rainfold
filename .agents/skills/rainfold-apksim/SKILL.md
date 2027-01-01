@@ -39,16 +39,17 @@ Use this workflow to verify UI, Compose layout, localization, scenes, mixer, tim
    - Logs: `build/apksim-reports/<timestamp>/logs/<scenario>/*_stderr.log` and `~/.apksim/run/<instance>/last_crash.txt` on crash/ANR.
 
 4. **Interactive exploratory check (when reproducing a specific bug)**:
-   - **Option A — Zero-dependency native APKSim**:
+   - **Option A — Zero-dependency native APKSim + compact inspector (`tools/apksim/inspect_ui.py`)**:
 
      ```bash
      ANDROID_CLI_APKSIM=1 android --no-metrics apksim -- app/build/outputs/apk/debug/app-debug.apk \
        --instance rf-explore --fresh --headless --audio null --system-bars --timeout 120 &
-     # Wait for readiness, then inspect or act:
-     ANDROID_CLI_APKSIM=1 android --no-metrics apksim -- ctl rf-explore dump-views
-     ANDROID_CLI_APKSIM=1 android --no-metrics apksim -- screenshot rf-explore /tmp/rf.png
-     ANDROID_CLI_APKSIM=1 android --no-metrics apksim -- ctl rf-explore back
-     ANDROID_CLI_APKSIM=1 android --no-metrics apksim -- dumpsys --instance rf-explore audio
+     # Wait for readiness, then inspect or act with compact ~12-line semantic output:
+     python3 tools/apksim/inspect_ui.py rf-explore snapshot
+     python3 tools/apksim/inspect_ui.py rf-explore tap --text "Continue"
+     python3 tools/apksim/inspect_ui.py rf-explore screenshot /tmp/rf.png
+     python3 tools/apksim/inspect_ui.py rf-explore back
+     python3 tools/apksim/inspect_ui.py rf-explore dumpsys audio
      ANDROID_CLI_APKSIM=1 android --no-metrics apksim -- ctl rf-explore quit
      ```
 
