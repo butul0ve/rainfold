@@ -280,29 +280,29 @@ def scenario_mixer(ctx: ScenarioContext) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 4. Scenes: built-in presets, favorites, custom create/apply/persist/delete
+# 4a. Scenes library: built-in presets & favorites filter
 # ---------------------------------------------------------------------------
 
 
-def scenario_scenes(ctx: ScenarioContext) -> None:
-    """Browse library -> choose built-in -> favorites filter -> create custom -> persist -> delete."""
-    inst = f"{ctx.instance_prefix}-scenes"
+def scenario_scenes_library(ctx: ScenarioContext) -> None:
+    """Browse built-in scenes -> choose Quiet Focus -> favorite/filter -> empty favorites state."""
+    inst = f"{ctx.instance_prefix}-scenes-lib"
     sim = ApkSimSession(
         instance=inst,
         android_cli=ctx.android_cli,
         audio=ctx.audio,
         headless=ctx.headless,
-        log_dir=ctx.logs_dir("scenes"),
+        log_dir=ctx.logs_dir("scenes_library"),
     )
     try:
         sim.start(ctx.apk_path, fresh=True)
         _complete_language_dialog(sim)
 
-        # Open Scenes library and select built-in Quiet Focus.
+        # Open Scenes library and select built-in Quiet Focus in Idle.
         sim.tap(text="Scenes")
         sim.wait_for(text="Deep Sleep")
         sim.wait_for(text="Rainy Window")
-        sim.screenshot(ctx.screenshot_path("scenes", "01_library"))
+        sim.screenshot(ctx.screenshot_path("scenes_library", "01_library"))
 
         sim.scroll_to_and_tap(text="Choose Quiet Focus", max_y=1980)
         sim.wait_for(text="Mix")
@@ -327,22 +327,41 @@ def scenario_scenes(ctx: ScenarioContext) -> None:
         sim.tap_xy(*fav_chip.center)
         sim.wait_for(text="Quiet Focus")
         sim.wait_absent(text="Deep Sleep")
-        sim.screenshot(ctx.screenshot_path("scenes", "02_favorites_filtered"))
+        sim.screenshot(ctx.screenshot_path("scenes_library", "02_favorites_filtered"))
 
         sim.tap(desc="Remove Quiet Focus from favorites")
         sim.wait_for(text="Mark a scene as a favorite to find it here")
         sim.wait_settled()
-        # Re-query the Favorites filter chip because the sheet height changes when empty.
         sim.tap(text="Favorites")
         sim.wait_for(text="Deep Sleep")
         sim.back()
+    finally:
+        sim.stop()
+
+
+# ---------------------------------------------------------------------------
+# 4b. Custom scenes: create, persist across restart, re-apply, and delete
+# ---------------------------------------------------------------------------
+
+
+def scenario_scenes_custom(ctx: ScenarioContext) -> None:
+    """Save custom scene -> relaunch to verify persistence -> switch & re-apply -> delete."""
+    inst = f"{ctx.instance_prefix}-scenes-custom"
+    sim = ApkSimSession(
+        instance=inst,
+        android_cli=ctx.android_cli,
+        audio=ctx.audio,
+        headless=ctx.headless,
+        log_dir=ctx.logs_dir("scenes_custom"),
+    )
+    try:
+        sim.start(ctx.apk_path, fresh=True)
+        _complete_language_dialog(sim)
 
         # Save custom scene from Mix.
         sim.tap(text="Mix")
-        sim.scroll_to_and_tap(text="Save as new scene", max_y=2220)
+        sim.scroll_to_and_tap(text="Save as new scene", max_y=2250)
         sim.tap(class_contains="EditText")
-        # Clear prefilled "Quiet Focus" text and enter custom scene name.
-        sim.delete_text(30, 30)
         sim.input_text("Cabin Study")
         sim.wait_for(text="Cabin Study")
         sim.tap(text="Save")
@@ -371,7 +390,7 @@ def scenario_scenes(ctx: ScenarioContext) -> None:
         sim.tap(text="Delete")
         sim.wait_absent(text="Delete scene?")
         sim.wait_absent(text="Cabin Study")
-        sim.screenshot(ctx.screenshot_path("scenes", "03_after_delete"))
+        sim.screenshot(ctx.screenshot_path("scenes_custom", "01_after_delete"))
         sim.back()
     finally:
         sim.stop()
@@ -662,13 +681,101 @@ def scenario_known_audio_pause_anr(ctx: ScenarioContext) -> None:
         sim.stop()
 
 
+# ---------------------------------------------------------------------------
+# 7. Responsive layout configs: phone-small + fontScale 1.3 + landscape compact
+# ---------------------------------------------------------------------------
+
+
+def scenario_layout_configs(ctx: ScenarioContext) -> None:
+    """Verify phone-small with fontScale 1.3 and landscape compactHeight player layout."""
+    import json as _json
+
+    profile_path = ctx.artifacts_dir / "logs" / "layout_configs" / "phone-small-font13.json"
+    profile_path.parent.mkdir(parents=True, exist_ok=True)
+    profile_path.write_text(
+        _json.dumps(
+            {
+                "name": "phone-small-font13",
+                "apiLevel": 37,
+                "width": 720,
+                "height": 1280,
+                "densityDpi": 320,
+                "locale": "en-US",
+                "night": False,
+                "fontScale": 1.3,
+                "refreshRate": 60,
+                "systemBars": True,
+                "statusBarHeight": 24,
+                "navigationBarHeight": 48,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    inst = f"{ctx.instance_prefix}-layout"
+    sim = ApkSimSession(
+        instance=inst,
+        android_cli=ctx.android_cli,
+        audio=ctx.audio,
+        headless=ctx.headless,
+        profile=str(profile_path),
+        log_dir=ctx.logs_dir("layout_configs"),
+    )
+    try:
+        sim.start(ctx.apk_path, fresh=True)
+        _complete_language_dialog(sim)
+
+        # Portrait phone-small @ fontScale 1.3: core controls must fit cleanly within 720x1280.
+        sim.wait_for(text="Your mix")
+        play_port = sim.wait_for(desc="Play")
+        sim.wait_for(text="Timer")
+        sim.wait_for(text="Mix")
+        sim.wait_for(text="Scenes")
+        if play_port.bounds[3] > 1280:
+            raise ApkSimError(f"Play button clipped off-screen in phone-small portrait: {play_port.bounds}")
+        sim.screenshot(ctx.screenshot_path("layout_configs", "01_phone_small_font13"))
+
+        # Scroll the middle scene pane to confirm status readout ("Ready") is reachable on small screens.
+        sim.swipe(360, 620, 360, 260, duration_ms=350)
+        sim.wait_for(text="Ready")
+
+        # Rotate to landscape (1280x720 @320dpi, fontScale 1.3 -> compactHeight mode).
+        sim.rotate("90")
+        sim.wait_settled()
+        disp = sim.display()
+        if disp.get("width", 0) <= disp.get("height", 0):
+            raise ApkSimError(f"Expected landscape display after rotate 90, got {disp}")
+
+        # In compactHeight mode, NightWindowPlayer pins Play transport at the top above the scroll area.
+        play_land = sim.wait_for(desc="Play")
+        if play_land.bounds[1] > 260:
+            raise ApkSimError(
+                f"Expected Play transport pinned near top in compactHeight landscape, got {play_land.bounds}"
+            )
+        sim.wait_for(text="Timer")
+        sim.wait_for(text="Mix")
+        sim.wait_for(text="Scenes")
+        sim.screenshot(ctx.screenshot_path("layout_configs", "02_landscape_compact_font13"))
+
+        # Verify Timer sheet opens and dismisses cleanly in compact landscape.
+        sim.tap(text="Timer")
+        sim.wait_for(text="Timer: No timer")
+        sim.screenshot(ctx.screenshot_path("layout_configs", "03_landscape_timer_sheet"))
+        sim.back()
+        sim.wait_absent(text="Timer: No timer")
+    finally:
+        sim.stop()
+
+
 SMOKE_SCENARIOS: dict[str, Callable[[ScenarioContext], None]] = {
     "first_launch": scenario_first_launch,
     "player": scenario_player,
     "mixer": scenario_mixer,
-    "scenes": scenario_scenes,
+    "scenes_library": scenario_scenes_library,
+    "scenes_custom": scenario_scenes_custom,
     "timer_modes": scenario_timer_modes,
     "settings_navigation": scenario_settings_navigation,
+    "layout_configs": scenario_layout_configs,
 }
 
 EXTRA_SCENARIOS: dict[str, Callable[[ScenarioContext], None]] = {

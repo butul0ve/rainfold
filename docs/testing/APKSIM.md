@@ -10,10 +10,11 @@ Verified environment:
 
 ## Quick start (single command)
 
-Build the debug APK and execute the full 6-scenario smoke suite in headless mode:
+Build the debug APK and execute the full 8-scenario smoke suite in headless mode:
 
 ```bash
 bash tools/apksim/run.sh
+bash tools/apksim/run.sh --no-build --workers 4
 ```
 
 Run a single scenario (without rebuilding when `app-debug.apk` is already fresh):
@@ -22,9 +23,11 @@ Run a single scenario (without rebuilding when `app-debug.apk` is already fresh)
 bash tools/apksim/run.sh --no-build --scenario first_launch
 bash tools/apksim/run.sh --no-build --scenario player
 bash tools/apksim/run.sh --no-build --scenario mixer
-bash tools/apksim/run.sh --no-build --scenario scenes
+bash tools/apksim/run.sh --no-build --scenario scenes_library
+bash tools/apksim/run.sh --no-build --scenario scenes_custom
 bash tools/apksim/run.sh --no-build --scenario timer_modes
 bash tools/apksim/run.sh --no-build --scenario settings_navigation
+bash tools/apksim/run.sh --no-build --scenario layout_configs
 ```
 
 Useful flags:
@@ -52,9 +55,11 @@ Exit codes: `0` = all passed, `1` = test failure, `2` = missing CLI/APK or build
 | `first_launch` | Clean `--fresh` start, required `LanguageDialog` resists `Back`, confirm language, idle main screen (`Stop session` disabled), warm relaunch without `LanguageDialog`. | UI + persistence only. |
 | `player` | Switch base sound (`Pink noise` -> `Brown noise`), adjust volume slider (`~80%`), start `Play`, verify `Playing`/`Pause`/`Stop session` enabled, verify `dumpsys audio`, `media_session`, `activity services`, `power`. | Distinguishes UI state from virtual `--audio null` PCM streaming (`dumpsys audio`); physical speaker output requires device/emulator. Pause/Stop excluded due to APKSim deadlock (see below). |
 | `mixer` | Open `Mix`, `Add sound` -> `Environment` -> `Back` -> `Add rain`, adjust `Rain` volume slider, `Mute`/`Unmute` Rain, `Remove rain`, re-add Rain, `Save as new scene` with empty-name validation & purpose switch. | UI + mixer state only. |
-| `scenes` | Open `Scenes`, choose built-in `Quiet Focus` in idle, favorite + `Favorites` filter + empty state, save custom scene `Cabin Study`, relaunch and verify persistence, re-apply and delete with confirmation dialog. | UI + SharedPreferences JSON persistence. |
+| `scenes_library` | Open `Scenes`, verify built-in presets, choose `Quiet Focus` in idle, favorite + `Favorites` filter + empty state. | UI + library filter state. |
+| `scenes_custom` | Save custom scene `Cabin Study` from `Mix`, relaunch without `--fresh` to verify persistence, switch to `Deep Sleep`, re-apply and delete `Cabin Study` with confirmation dialog. | UI + SharedPreferences JSON persistence. |
 | `timer_modes` | `Sleep` mode defaults (`30 min`, `5 s`, `30 s`) + `Night screen` open/close, `Focus` mode defaults (`25 min`, `50 min` shortcut, `Completed today: 0`), custom `15 min` / `10 s` / `30 s`, start timed `Play`, verify live countdown and seek via `Session progress` waveform slider (`~15:00` -> `~5:xx–7:xx`). | Live countdown and `Seek` work while playing; does not verify natural timer expiry or real fade-out audio. |
 | `settings_navigation` | `AMOLED background` toggle + persistence across restart, non-required `LanguageDialog` dismiss on `Back`, selecting `Русский` emits `ACTION_APPLICATION_LOCALE_CHANGED(locales=ru)`, sheet `Back` navigation, full Russian UI verified via custom `--profile` (`locale: ru-RU`). | Works around APKSim `LocaleManager` non-recreation bug via device profile. |
+| `layout_configs` | Launch with `phone-small` (`720×1280 @320dpi`) + `fontScale: 1.3`, verify core controls fit and scrollable status readout (`Ready`) is reachable, rotate to landscape (`1280×720`) to verify `compactHeight` pinned transport and `Timer` sheet open/Back dismissal, capture screenshots. | Responsive layout & accessibility scale check. |
 | `permissions_reminder` (extra) | `--deny-permissions=android.permission.POST_NOTIFICATIONS`, attempt enabling Bedtime Reminder, verify permission hint and `dumpsys notification` denial counter. | Permission denial flow only; no real Doze/notification shade delivery. |
 | `known_audio_pause_anr` (extra) | Reproduces the `droidsim 0.1.0-bazel` ANR (`exit 3`) when `Pause` triggers `NoisePlayer.stop()` -> `AudioTrack.pause()` + `native_write_float(WRITE_BLOCKING)`. | Diagnostic check confirming whether a future APKSim release fixes the deadlock. |
 
@@ -96,7 +101,7 @@ Measured on Apple Silicon (M4 Pro, macOS arm64), `droidsim 0.1.0-bazel`, `--head
 | `apksim_engine` RAM / CPU (idle) | **410.7 MB RSS / 1.0% CPU** | — | — |
 | `apksim_engine` RAM / CPU (playing 48 kHz PCM) | **415.4 MB RSS / 2.8% CPU** | — | — |
 | Parallel 3 scenarios (`first_launch`, `player`, `timer_modes`) | **5.55 s** vs **10.89 s** sequential (**1.96×** speedup) | — | — |
-| Parallel full 6-scenario suite (`--workers 3`) | **23.85 s** vs **45.53 s** sequential (**1.91×** speedup, 6/6 pass) | — | — |
+| Parallel full 8-scenario suite (`--workers 3` / `--workers 4`) | **16.91 s** (`--workers 3`) / **16.65 s** (`--workers 4`), 8/8 pass | — | — |
 
 ### 10-run stability benchmark (`--runs 10 --workers 1`)
 

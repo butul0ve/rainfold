@@ -25,7 +25,9 @@ Use this workflow to verify UI, Compose layout, localization, scenes, mixer, tim
 
    ```bash
    bash tools/apksim/run.sh --scenario mixer
-   # Available: first_launch, player, mixer, scenes, timer_modes, settings_navigation
+   # Available: first_launch, player, mixer, scenes_library, scenes_custom,
+   #            timer_modes, settings_navigation, layout_configs
+   # Fast parallel full suite: bash tools/apksim/run.sh --no-build --workers 4
    # Diagnostics: --include-extra (permissions_reminder, known_audio_pause_anr)
    # Compose instrumentation subset: --instrumentation
    # Skip rebuild when APK is already fresh: --no-build

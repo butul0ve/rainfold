@@ -488,10 +488,17 @@ class ApkSimSession:
         desc_contains: Optional[str] = None,
         max_swipes: int = 8,
         min_y: int = 200,
-        max_y: int = 1980,
+        max_y: Optional[int] = None,
         direction: str = "down",
     ) -> NodeMatch:
         """Scroll a list/sheet smoothly until the target is inside [min_y, max_y] and settled, then tap."""
+        disp = self.display()
+        cx = disp.get("width", 1080) // 2
+        disp_h = disp.get("height", 2400)
+        y_hi = int(disp_h * 0.65)
+        y_lo = int(disp_h * 0.31)
+        effective_max_y = max_y if max_y is not None else int(disp_h * 0.85)
+
         for _ in range(max_swipes + 1):
             self.wait_settled(timeout=1.5, interval=0.10)
             match = self.find(
@@ -500,16 +507,16 @@ class ApkSimSession:
                 desc=desc,
                 desc_contains=desc_contains,
                 min_y=min_y,
-                max_y=max_y,
+                max_y=effective_max_y,
             )
             if match is not None:
                 x, y = match.center
                 self.tap_xy(x, y)
                 return match
             if direction == "down":
-                self.swipe(540, 1550, 540, 750, duration_ms=420)
+                self.swipe(cx, y_hi, cx, y_lo, duration_ms=420)
             else:
-                self.swipe(540, 750, 540, 1550, duration_ms=420)
+                self.swipe(cx, y_lo, cx, y_hi, duration_ms=420)
         raise ApkSimError(
             f"Could not scroll ({direction}) to node text={text!r} text_contains={text_contains!r} "
             f"desc={desc!r} within {max_swipes} swipes"
