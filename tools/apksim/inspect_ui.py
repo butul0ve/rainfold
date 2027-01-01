@@ -21,7 +21,7 @@ def format_snapshot(sim: ApkSimSession, all_windows: bool = False) -> str:
     targets = list(reversed(wins)) if all_windows else [sim.focused_window(views)]
     idx = 0
     for win in targets:
-        if not win:
+        if not win or "root" not in win:
             continue
         lines.append(
             f"Window: {win.get('title')} frame={win.get('frame')} focused={win.get('focused')}"
@@ -93,6 +93,8 @@ def main() -> int:
     if args.cmd == "snapshot":
         print(format_snapshot(sim, all_windows=args.all_windows))
     elif args.cmd == "tap":
+        if args.text is None and args.desc is None:
+            parser.error("tap requires --text and/or --desc")
         m = sim.tap(text=args.text, desc=args.desc)
         print(f"Tapped {m.center} bounds={m.bounds}")
     elif args.cmd == "screenshot":

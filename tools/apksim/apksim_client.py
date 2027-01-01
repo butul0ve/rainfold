@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import time
@@ -66,7 +67,8 @@ class ApkSimSession:
     ) -> None:
         self.instance = instance
         self.package = package
-        self.android_cli = resolve_android_cli(android_cli)
+        self._explicit_android_cli = android_cli
+        self._resolved_android_cli: Optional[str] = None
         self.audio = audio
         self.headless = headless
         self.system_bars = system_bars
@@ -82,6 +84,12 @@ class ApkSimSession:
         self._stderr_f: Any = None
         self.launch_started_at: float = 0.0
         self.ready_at: float = 0.0
+
+    @property
+    def android_cli(self) -> str:
+        if self._resolved_android_cli is None:
+            self._resolved_android_cli = resolve_android_cli(self._explicit_android_cli)
+        return self._resolved_android_cli
 
     def _cli(self, *args: str, timeout: float = 30.0) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
@@ -117,17 +125,27 @@ class ApkSimSession:
             cmd.extend(["--profile", self.profile])
         cmd.extend(self.extra_flags)
 
-        if self.log_dir is not None:
-            self.log_dir.mkdir(parents=True, exist_ok=True)
-            tag = f"{self.instance}_{int(time.time() * 1000)}"
-            self._stdout_f = open(self.log_dir / f"{tag}_stdout.log", "wb")
-            self._stderr_f = open(self.log_dir / f"{tag}_stderr.log", "wb")
-        else:
-            self._stdout_f = subprocess.DEVNULL
-            self._stderr_f = subprocess.DEVNULL
+        try:
+            if self.log_dir is not None:
+                self.log_dir.mkdir(parents=True, exist_ok=True)
+                tag = f"{self.instance}_{int(time.time() * 1000)}"
+                self._stdout_f = open(self.log_dir / f"{tag}_stdout.log", "wb")
+                self._stderr_f = open(self.log_dir / f"{tag}_stderr.log", "wb")
+            else:
+                self._stdout_f = subprocess.DEVNULL
+                self._stderr_f = subprocess.DEVNULL
 
-        self.launch_started_at = time.monotonic()
-        self.proc = subprocess.Popen(cmd, env=self.env, stdout=self._stdout_f, stderr=self._stderr_f)
+            self.launch_started_at = time.monotonic()
+            self.proc = subprocess.Popen(
+                cmd,
+                env=self.env,
+                stdout=self._stdout_f,
+                stderr=self._stderr_f,
+                start_new_session=True,
+            )
+        except Exception:
+            self._close_logs()
+            raise
         self.wait_ready(timeout=20.0)
         self.ready_at = time.monotonic()
         return self.ready_at - self.launch_started_at
@@ -153,42 +171,61 @@ class ApkSimSession:
 
     def ctl(self, command: str, timeout: float = 10.0) -> bytes:
         """Send one framed command directly over control.sock."""
-        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
-            sock.settimeout(timeout)
-            sock.connect(self.sock_path)
-            sock.sendall((command + "\n").encode("utf-8"))
-            buf = bytearray()
-            while b"\n" not in buf:
-                chunk = sock.recv(65536)
-                if not chunk:
-                    raise ApkSimError(f"Control socket closed before header for '{command}'")
-                buf.extend(chunk)
-            nl = buf.index(b"\n")
-            header = buf[:nl].decode("utf-8", errors="replace")
-            rest = buf[nl + 1 :]
-            if header.startswith("ERR "):
-                raise ApkSimError(f"{command}: {header[4:]}")
-            if not header.startswith("OK "):
-                raise ApkSimError(f"Unexpected control socket header for '{command}': {header}")
-            length = int(header[3:])
-            while len(rest) < length:
-                chunk = sock.recv(65536)
-                if not chunk:
-                    break
-                rest.extend(chunk)
-            return bytes(rest[:length])
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+                sock.settimeout(timeout)
+                sock.connect(self.sock_path)
+                sock.sendall((command + "\n").encode("utf-8"))
+                buf = bytearray()
+                while b"\n" not in buf:
+                    chunk = sock.recv(65536)
+                    if not chunk:
+                        raise ApkSimError(f"Control socket closed before header for '{command}'")
+                    buf.extend(chunk)
+                nl = buf.index(b"\n")
+                header = buf[:nl].decode("utf-8", errors="replace")
+                rest = buf[nl + 1 :]
+                if header.startswith("ERR "):
+                    raise ApkSimError(f"{command}: {header[4:]}")
+                if not header.startswith("OK "):
+                    raise ApkSimError(f"Unexpected control socket header for '{command}': {header}")
+                try:
+                    length = int(header[3:])
+                except ValueError as exc:
+                    raise ApkSimError(f"Invalid control socket length header for '{command}': {header}") from exc
+                while len(rest) < length:
+                    chunk = sock.recv(65536)
+                    if not chunk:
+                        break
+                    rest.extend(chunk)
+                if len(rest) < length:
+                    raise ApkSimError(
+                        f"Truncated control socket payload for '{command}': got {len(rest)} of {length} bytes"
+                    )
+                return bytes(rest[:length])
+        except ApkSimError:
+            raise
+        except (OSError, TimeoutError) as exc:
+            raise ApkSimError(f"Control socket error for '{command}': {exc}") from exc
 
     def ctl_text(self, command: str, timeout: float = 10.0) -> str:
         return self.ctl(command, timeout=timeout).decode("utf-8", errors="replace")
 
+    def _ctl_json(self, command: str, timeout: float = 10.0) -> dict[str, Any]:
+        raw = self.ctl_text(command, timeout=timeout)
+        try:
+            return json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise ApkSimError(f"Invalid JSON from '{command}': {exc}") from exc
+
     def dump_views(self, timeout: float = 10.0) -> dict[str, Any]:
-        return json.loads(self.ctl_text("dump-views", timeout=timeout))
+        return self._ctl_json("dump-views", timeout=timeout)
 
     def windows(self) -> dict[str, Any]:
-        return json.loads(self.ctl_text("windows"))
+        return self._ctl_json("windows")
 
     def display(self) -> dict[str, Any]:
-        return json.loads(self.ctl_text("display"))
+        return self._ctl_json("display")
 
     def screenshot(self, path: Path) -> Path:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -227,6 +264,28 @@ class ApkSimSession:
     def resize(self, width: int, height: int) -> str:
         return self.ctl_text(f"resize {int(width)} {int(height)}")
 
+    def _terminate_proc_group(self, proc: subprocess.Popen[bytes]) -> int:
+        def _signal_group(sig: int) -> None:
+            try:
+                os.killpg(os.getpgid(proc.pid), sig)
+            except ProcessLookupError:
+                pass
+            except Exception:
+                if sig == signal.SIGKILL:
+                    proc.kill()
+                else:
+                    proc.terminate()
+
+        _signal_group(signal.SIGTERM)
+        try:
+            return proc.wait(timeout=4.0)
+        except subprocess.TimeoutExpired:
+            _signal_group(signal.SIGKILL)
+            try:
+                return proc.wait(timeout=4.0)
+            except subprocess.TimeoutExpired:
+                return -9
+
     def force_stop(self) -> None:
         try:
             self.ctl(f"am force-stop {self.package}", timeout=5.0)
@@ -236,8 +295,9 @@ class ApkSimSession:
             try:
                 self.proc.wait(timeout=5.0)
             except subprocess.TimeoutExpired:
-                self.proc.terminate()
-                self.proc.wait(timeout=5.0)
+                self._terminate_proc_group(self.proc)
+            finally:
+                self.proc = None
         self._close_logs()
 
     def stop(self) -> int:
@@ -250,12 +310,7 @@ class ApkSimSession:
             try:
                 rc = self.proc.wait(timeout=6.0)
             except subprocess.TimeoutExpired:
-                self.proc.terminate()
-                try:
-                    rc = self.proc.wait(timeout=3.0)
-                except subprocess.TimeoutExpired:
-                    self.proc.kill()
-                    rc = self.proc.wait(timeout=3.0)
+                rc = self._terminate_proc_group(self.proc)
         elif self.proc is not None:
             rc = self.proc.returncode or 0
         self.proc = None
@@ -408,14 +463,22 @@ class ApkSimSession:
     ) -> None:
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
-            match = self.find(
-                text=text,
-                text_contains=text_contains,
-                desc=desc,
-                focused_only=focused_only,
-            )
-            if match is None:
-                return
+            if self.proc is not None and self.proc.poll() is not None:
+                raise ApkSimError(
+                    f"App exited unexpectedly (code {self.proc.returncode}) while waiting for "
+                    f"node to disappear: text={text!r} desc={desc!r}"
+                )
+            try:
+                match = self.find(
+                    text=text,
+                    text_contains=text_contains,
+                    desc=desc,
+                    focused_only=focused_only,
+                )
+                if match is None:
+                    return
+            except ApkSimError:
+                pass
             time.sleep(0.05)
         raise ApkSimError(
             f"Timeout ({timeout}s) waiting for node to disappear: text={text!r} desc={desc!r}"
@@ -426,7 +489,14 @@ class ApkSimSession:
         deadline = time.monotonic() + timeout
         prev: Optional[dict[str, Any]] = None
         while time.monotonic() < deadline:
-            cur = self.focused_window(self.dump_views())
+            if self.proc is not None and self.proc.poll() is not None:
+                raise ApkSimError(
+                    f"App exited unexpectedly (code {self.proc.returncode}) while waiting for UI to settle"
+                )
+            try:
+                cur = self.focused_window(self.dump_views())
+            except ApkSimError:
+                cur = None
             if cur is not None and cur == prev:
                 return cur
             prev = cur
@@ -499,7 +569,7 @@ class ApkSimSession:
         y_lo = int(disp_h * 0.31)
         effective_max_y = max_y if max_y is not None else int(disp_h * 0.85)
 
-        for _ in range(max_swipes + 1):
+        for attempt in range(max_swipes + 1):
             self.wait_settled(timeout=1.5, interval=0.10)
             match = self.find(
                 text=text,
@@ -513,10 +583,11 @@ class ApkSimSession:
                 x, y = match.center
                 self.tap_xy(x, y)
                 return match
-            if direction == "down":
-                self.swipe(cx, y_hi, cx, y_lo, duration_ms=420)
-            else:
-                self.swipe(cx, y_lo, cx, y_hi, duration_ms=420)
+            if attempt < max_swipes:
+                if direction == "down":
+                    self.swipe(cx, y_hi, cx, y_lo, duration_ms=420)
+                else:
+                    self.swipe(cx, y_lo, cx, y_hi, duration_ms=420)
         raise ApkSimError(
             f"Could not scroll ({direction}) to node text={text!r} text_contains={text_contains!r} "
             f"desc={desc!r} within {max_swipes} swipes"
@@ -544,8 +615,11 @@ class ApkSimSession:
         targets = [self.focused_window(views)] if focused_only else list(reversed(wins))
 
         def walk(node: dict[str, Any], parent: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
-            if (text is not None and node.get("text") == text) or (
-                desc is not None and node.get("desc") == desc
+            if not node.get("shown", True):
+                return None
+            if (text is not None or desc is not None) and (
+                (text is None or node.get("text") == text)
+                and (desc is None or node.get("desc") == desc)
             ):
                 return parent
             for child in node.get("children", []):

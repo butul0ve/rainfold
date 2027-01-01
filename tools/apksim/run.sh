@@ -23,4 +23,4 @@ for arg in "$@"; do
   fi
 done
 
-exec python3 "$ROOT_DIR/tools/apksim/run_smoke.py" ${BUILD_FLAG:+$BUILD_FLAG} "${PASS_ARGS[@]}"
+exec python3 "$ROOT_DIR/tools/apksim/run_smoke.py" ${BUILD_FLAG:+$BUILD_FLAG} ${PASS_ARGS[@]+"${PASS_ARGS[@]}"}

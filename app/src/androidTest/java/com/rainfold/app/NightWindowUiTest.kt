@@ -101,7 +101,7 @@ class NightWindowUiTest {
         node(text(R.string.player_tab)).assertIsSelected()
 
         chooseScene(R.string.scene_quiet_focus)
-        node(text(R.string.ready)).assertIsDisplayed()
+        node(text(R.string.ready)).performScrollTo().assertIsDisplayed()
         node(transport(R.string.stop_session)).assertIsNotEnabled()
         openMix()
         val rain = string(R.string.rain)
@@ -116,7 +116,7 @@ class NightWindowUiTest {
         pressBack()
         node(sheetHeading(R.string.player_mixer)).assertDoesNotExist()
         await(text(R.string.scene_modified, string(R.string.scene_quiet_focus))).assertIsDisplayed()
-        node(text(R.string.ready)).assertIsDisplayed()
+        node(text(R.string.ready)).performScrollTo().assertIsDisplayed()
 
         chooseScene(R.string.scene_deep_sleep)
         openMix()

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import time
 from dataclasses import dataclass, field
@@ -232,11 +233,16 @@ def scenario_mixer(ctx: ScenarioContext) -> None:
         sim.wait_for(text="Remove rain")
         sim.screenshot(ctx.screenshot_path("mixer", "01_rain_added"))
 
-        # Adjust Rain layer volume via its SeekBar.
+        # Adjust Rain layer volume via its SeekBar, checking the VOLUME label inside the Rain card.
+        rain_heading = sim.wait_for(text="Rain")
         rain_slider = sim.wait_for(text="Rain volume", class_contains="SeekBar")
+        rain_vol_min_y = rain_heading.bounds[1]
+        rain_vol_max_y = rain_slider.bounds[1]
         sim.set_slider_fraction(rain_slider, 0.65)
         sim.wait_for(
             text_contains="VOLUME:",
+            min_y=rain_vol_min_y,
+            max_y=rain_vol_max_y,
             predicate=lambda n: abs(_extract_percent(n.get("text", "")) - 65) <= 8,
         )
 
@@ -489,8 +495,6 @@ def scenario_timer_modes(ctx: ScenarioContext) -> None:
 
 def scenario_settings_navigation(ctx: ScenarioContext) -> None:
     """Test language dialog, AMOLED persistence, Back dismissal, and Russian locale profile."""
-    import json as _json
-
     inst = f"{ctx.instance_prefix}-settings-nav"
     sim = ApkSimSession(
         instance=inst,
@@ -568,7 +572,7 @@ def scenario_settings_navigation(ctx: ScenarioContext) -> None:
         ru_profile = ctx.artifacts_dir / "logs" / "settings_navigation" / "ru-profile.json"
         ru_profile.parent.mkdir(parents=True, exist_ok=True)
         ru_profile.write_text(
-            _json.dumps(
+            json.dumps(
                 {
                     "name": "ru-phone",
                     "apiLevel": 37,
@@ -634,9 +638,12 @@ def scenario_permissions_reminder(ctx: ScenarioContext) -> None:
         sim.start(ctx.apk_path, fresh=True)
         _complete_language_dialog(sim)
         sim.tap(text="Timer")
+        sim.wait_for(text="Timer: No timer")
         sim.scroll_to_and_tap(text="Sleep", max_y=2050)
+        sim.wait_for(text="Timer: 30 min")
         sim.scroll_to_and_tap(text="Reminder off", max_y=2050)
-        sim.swipe(540, 1750, 540, 1100, duration_ms=350)
+        sim.wait_settled()
+        sim.swipe(540, 1750, 540, 950, duration_ms=420)
         sim.wait_for(text="Allow Rainfold notifications in Android settings to receive reminders")
         notif_dump = sim.dumpsys("notification")
         if "POST_NOTIFICATIONS=1" not in notif_dump:
@@ -664,7 +671,33 @@ def scenario_known_audio_pause_anr(ctx: ScenarioContext) -> None:
         sim.wait_for(text="Playing")
         sim.tap(desc="Pause")
         assert sim.proc is not None
-        rc = sim.proc.wait(timeout=12.0)
+        deadline = time.monotonic() + 12.0
+        rc: int | None = None
+        paused_cleanly = False
+        while time.monotonic() < deadline:
+            rc = sim.proc.poll()
+            if rc is not None:
+                break
+            try:
+                if sim.find(text="Paused") is not None and sim.find(desc="Resume") is not None:
+                    # Wait briefly past PlaybackService drain delay (~250ms) to confirm no delayed ANR.
+                    time.sleep(1.0)
+                    rc = sim.proc.poll()
+                    if rc is None and sim.find(text="Paused") is not None:
+                        paused_cleanly = True
+                        break
+            except ApkSimError:
+                pass
+            time.sleep(0.2)
+
+        if paused_cleanly:
+            ctx.metrics["pause_exit_code"] = 0
+            ctx.notes.append("Pause completed cleanly without ANR (APKSim AudioTrack deadlock appears fixed!).")
+            return
+
+        if rc is None:
+            raise ApkSimError("Timed out (12s) waiting for either ANR exit or clean Paused state after Pause")
+
         crash = sim.last_crash_report() or ""
         ctx.metrics["pause_exit_code"] = rc
         if rc == 3 and "NoisePlayer.stop" in crash and "AudioTrack.native_write_float" in crash:
@@ -672,9 +705,6 @@ def scenario_known_audio_pause_anr(ctx: ScenarioContext) -> None:
                 "Reproduced known APKSim 0.1.0-bazel bug: AudioTrack.pause() does not unblock "
                 "native_write_float(WRITE_BLOCKING), causing ANR (exit 3) in NoisePlayer.stop()."
             )
-            return
-        if rc == 0:
-            ctx.notes.append("Pause/Stop completed cleanly (APKSim AudioTrack deadlock appears fixed!).")
             return
         raise ApkSimError(f"Unexpected Pause behavior: exit={rc}, crash={crash[:400]}")
     finally:
@@ -688,12 +718,10 @@ def scenario_known_audio_pause_anr(ctx: ScenarioContext) -> None:
 
 def scenario_layout_configs(ctx: ScenarioContext) -> None:
     """Verify phone-small with fontScale 1.3 and landscape compactHeight player layout."""
-    import json as _json
-
     profile_path = ctx.artifacts_dir / "logs" / "layout_configs" / "phone-small-font13.json"
     profile_path.parent.mkdir(parents=True, exist_ok=True)
     profile_path.write_text(
-        _json.dumps(
+        json.dumps(
             {
                 "name": "phone-small-font13",
                 "apiLevel": 37,

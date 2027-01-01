@@ -74,26 +74,42 @@ def build_apks(include_android_test: bool) -> float:
 
 def run_instrumentation_subset(android_cli: str, apk: Path, test_apk: Path, out_dir: Path) -> list[dict[str, Any]]:
     env = {**os.environ, "ANDROID_CLI_APKSIM": "1"}
-    inst = "rf-smoke-instr"
-    subprocess.run(
-        [android_cli, "--no-metrics", "apksim", "--", "reset", inst],
-        env=env,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    for pkg_apk in (apk, test_apk):
-        r = subprocess.run(
-            [android_cli, "--no-metrics", "apksim", "--", "install", "--instance", inst, str(pkg_apk)],
-            env=env,
-            capture_output=True,
-            text=True,
-        )
-        if r.returncode != 0:
-            raise ApkSimError(f"Failed to install {pkg_apk}: {r.stdout}\n{r.stderr}")
-
-    results: list[dict[str, Any]] = []
+    inst = f"rf-instr-{os.getpid()}"
     log_dir = out_dir / "logs" / "instrumentation"
     log_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        subprocess.run(
+            [android_cli, "--no-metrics", "apksim", "--", "reset", inst],
+            env=env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=20.0,
+        )
+        for pkg_apk in (apk, test_apk):
+            r = subprocess.run(
+                [android_cli, "--no-metrics", "apksim", "--", "install", "--instance", inst, str(pkg_apk)],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=60.0,
+            )
+            if r.returncode != 0:
+                raise ApkSimError(f"Failed to install {pkg_apk}: {r.stdout}\n{r.stderr}")
+    except (ApkSimError, subprocess.TimeoutExpired, OSError) as exc:
+        err = f"{type(exc).__name__}: {exc}"
+        print(f"  [FAIL] instrumentation:setup ({err.splitlines()[0]})")
+        return [
+            {
+                "name": "instrumentation:setup",
+                "status": "failed",
+                "duration_sec": 0.0,
+                "error": err,
+                "notes": [],
+                "metrics": {},
+            }
+        ]
+
+    results: list[dict[str, Any]] = []
     for idx, (selector, extra_args) in enumerate(COMPATIBLE_INSTRUMENTATION_TESTS, start=1):
         label = selector.split("#")[-1]
         if extra_args:
@@ -118,17 +134,24 @@ def run_instrumentation_subset(android_cli: str, apk: Path, test_apk: Path, out_
             selector,
             "com.rainfold.app.test/androidx.test.runner.AndroidJUnitRunner",
         ]
-        res = subprocess.run(cmd, env=env, capture_output=True, text=True)
-        elapsed = time.monotonic() - t0
-        combined = res.stdout + "\n" + res.stderr
-        (log_dir / f"{idx:02d}_{label}.log").write_text(combined, encoding="utf-8")
-        passed = res.returncode == 0 and "OK (1 test)" in combined
+        try:
+            res = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=60.0)
+            elapsed = time.monotonic() - t0
+            combined = res.stdout + "\n" + res.stderr
+            (log_dir / f"{idx:02d}_{label}.log").write_text(combined, encoding="utf-8")
+            passed = res.returncode == 0 and any(line.strip() == "OK (1 test)" for line in combined.splitlines())
+            err_text = None if passed else combined[-1000:]
+        except subprocess.TimeoutExpired as exc:
+            elapsed = time.monotonic() - t0
+            err_text = f"TimeoutExpired after 60s running {selector}: {exc}"
+            (log_dir / f"{idx:02d}_{label}.log").write_text(err_text, encoding="utf-8")
+            passed = False
         results.append(
             {
                 "name": f"instrumentation:{label}",
                 "status": "passed" if passed else "failed",
                 "duration_sec": round(elapsed, 3),
-                "error": None if passed else combined[-1000:],
+                "error": err_text,
                 "notes": [],
                 "metrics": {},
             }
@@ -183,7 +206,9 @@ def write_markdown_summary(report: dict[str, Any], path: Path) -> None:
     for r in report["results"]:
         note = "; ".join(r.get("notes") or [])
         if r["status"] != "passed" and r.get("error"):
-            note = str(r["error"]).splitlines()[-1][:120]
+            non_empty = [line.strip() for line in str(r["error"]).splitlines() if line.strip()]
+            note = (non_empty[0] if non_empty else "failed")[:140]
+        note = note.replace("|", "\\|")
         lines.append(f"| `{r['name']}` | {r['status']} | {r['duration_sec']:.2f} | {note} |")
     path.write_text("\n".join(lines), encoding="utf-8")
 
@@ -225,18 +250,30 @@ def main() -> int:
                 print(f"  - {name}: {ALL_SCENARIOS[name].__doc__.splitlines()[0]}")
         return 0
 
+    if args.runs < 1:
+        print("[error] --runs must be >= 1", file=sys.stderr)
+        return 2
+    if args.workers < 1:
+        print("[error] --workers must be >= 1", file=sys.stderr)
+        return 2
+
     try:
         android_cli = resolve_android_cli(args.android_cli)
     except ApkSimError as exc:
         print(f"[error] {exc}", file=sys.stderr)
         return 2
 
-    ver_res = subprocess.run(
-        [android_cli, "--no-metrics", "apksim", "--", "version"],
-        env={**os.environ, "ANDROID_CLI_APKSIM": "1"},
-        capture_output=True,
-        text=True,
-    )
+    try:
+        ver_res = subprocess.run(
+            [android_cli, "--no-metrics", "apksim", "--", "version"],
+            env={**os.environ, "ANDROID_CLI_APKSIM": "1"},
+            capture_output=True,
+            text=True,
+            timeout=15.0,
+        )
+    except subprocess.TimeoutExpired:
+        print("[error] Timed out querying APKSim version", file=sys.stderr)
+        return 2
     if ver_res.returncode != 0:
         print(f"[error] APKSim unavailable: {ver_res.stderr.strip()}", file=sys.stderr)
         return 2
@@ -265,23 +302,27 @@ def main() -> int:
     out_dir = args.output_dir or (REPO_ROOT / "build" / "apksim-reports" / timestamp)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # Ensure clean Ctrl-C exit
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    # Convert SIGTERM into KeyboardInterrupt so finally blocks clean up running APKSim sessions.
+    def _handle_sigterm(_signum: int, _frame: Any) -> None:
+        raise KeyboardInterrupt("Received SIGTERM")
+
+    signal.signal(signal.SIGTERM, _handle_sigterm)
 
     all_results: list[dict[str, Any]] = []
     suite_start = time.monotonic()
+    runner_pid = os.getpid()
     print(f"[apksim] {apksim_version}")
     print(f"[apksim] APK: {args.apk}")
     print(f"[apksim] Output: {out_dir}")
     print(f"[apksim] Scenarios ({len(selected)} x {args.runs} run(s)): {', '.join(selected)}")
 
-    def execute_one(run_idx: int, run_dir: Path, name: str) -> dict[str, Any]:
+    def execute_one(run_idx: int, run_dir: Path, slot_idx: int, name: str) -> dict[str, Any]:
         fn = ALL_SCENARIOS[name]
         ctx = ScenarioContext(
             apk_path=str(args.apk.resolve()),
             artifacts_dir=run_dir,
             android_cli=android_cli,
-            instance_prefix=f"rf-r{run_idx}-{name[:6]}",
+            instance_prefix=f"rf-p{runner_pid}-r{run_idx}-i{slot_idx}",
             audio=args.audio,
             headless=not args.window,
         )
@@ -298,6 +339,7 @@ def main() -> int:
         return {
             "name": case_name,
             "scenario": name,
+            "slot": slot_idx,
             "run": run_idx,
             "status": status,
             "duration_sec": round(elapsed, 3),
@@ -312,13 +354,16 @@ def main() -> int:
         run_dir = out_dir if args.runs == 1 else (out_dir / f"run-{run_idx:02d}")
         if args.workers > 1 and len(selected) > 1:
             with ThreadPoolExecutor(max_workers=args.workers) as pool:
-                futures = [pool.submit(execute_one, run_idx, run_dir, name) for name in selected]
+                futures = [
+                    pool.submit(execute_one, run_idx, run_dir, slot_idx, name)
+                    for slot_idx, name in enumerate(selected)
+                ]
                 run_results = [f.result() for f in as_completed(futures)]
-            # Preserve declared scenario order in output/reports
-            order = {name: i for i, name in enumerate(selected)}
-            run_results.sort(key=lambda r: order[r["scenario"]])
+            run_results.sort(key=lambda r: r["slot"])
         else:
-            run_results = [execute_one(run_idx, run_dir, name) for name in selected]
+            run_results = [
+                execute_one(run_idx, run_dir, slot_idx, name) for slot_idx, name in enumerate(selected)
+            ]
 
         for r in run_results:
             all_results.append(r)
