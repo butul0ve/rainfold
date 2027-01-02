@@ -23,6 +23,10 @@ The Rainfold launcher icon shows a raindrop and two ripples in the Rainy Window 
 
 Touch and hold the Rainfold launcher icon. **Last scene** starts the current mix or resumes it if paused. **Play for 30 min** starts a one-off 30-minute session when idle without changing the saved timer or interrupting an existing session. Both use the same playback service as the app and then show the player.
 
+## Google Play updates
+
+When Android reports Google Play as the installer, the player options menu offers **Check for updates**. This manual check uses the Google Play In-App Updates API. Check state and its 10-second deadline live in `PlaybackViewModel`, so Activity recreation preserves an in-flight check or result without repeating the request, while restoring the task after process death does not trigger an automatic check. If an update is available, the user can open the Play listing to install it; the "update available" notice is shown at most once per rolling 24 hours from the last actual showing on an active screen, saved locally across restarts without reopening if the system clock moves backwards. Within those 24 hours, a repeated check that still sees an available update shows a 24-hour notice limit message with the Play link instead of repeating the update-available notice or reporting no updates, while up-to-date and failure/timeout outcomes keep their usual messages. Other installations have no update menu item. Playback, startup and process restoration do not initiate checks, and Rainfold has no INTERNET permission.
+
 ## Language
 
 On first launch, including an existing installation that has never completed language selection, a dialog lists 🇬🇧 English, 🇷🇺 Русский, 🇩🇪 Deutsch and 🇨🇳 简体中文. Select a language and confirm to continue. The choice is saved locally and restored after restart; rotating the screen or leaving the app before confirmation does not complete selection.

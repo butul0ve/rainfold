@@ -45,6 +45,7 @@ import com.rainfold.app.domain.SessionSettings
 import com.rainfold.app.localization.AppLanguage
 import com.rainfold.app.player.sceneTitle
 import com.rainfold.app.reminders.ReminderSettings
+import com.rainfold.app.updates.UpdateStatus
 import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -72,6 +73,11 @@ fun RainfoldScreen(
     onModeSelected: (SessionMode) -> Unit,
     onReminderChanged: (ReminderSettings) -> Unit,
     onSeek: (Float) -> Unit,
+    updateStatus: UpdateStatus? = null,
+    onCheckUpdates: () -> Unit = {},
+    onDismissUpdates: () -> Unit = {},
+    onStoreUnavailable: () -> Unit = {},
+    onAvailableUpdateShown: () -> Unit = {},
 ) {
     var menu by rememberSaveable { mutableStateOf(false) }
     var addSound by rememberSaveable { mutableStateOf(false) }
@@ -98,6 +104,7 @@ fun RainfoldScreen(
                 state = state, atmosphere = atmosphere, title = title, layers = layers,
                 currentLanguage = currentLanguage, optionsOpen = menu, scenesOpen = scenes,
                 onOptions = { menu = it }, onLanguage = { languageDialog = true },
+                onUpdates = onCheckUpdates,
                 onAmoled = onAmoledToggle, onToggle = onPlaybackToggle, onStop = onStop,
                 onSeek = onSeek,
                 onTimer = { timer = true }, onMix = { mixer = true }, onScenes = { scenes = it },
@@ -129,6 +136,12 @@ fun RainfoldScreen(
                         modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.save_scene)) }
                 }
             }
+            if (updateStatus != null) UpdateDialog(
+                status = updateStatus,
+                onDismiss = onDismissUpdates,
+                onStoreUnavailable = onStoreUnavailable,
+                onAvailableShown = onAvailableUpdateShown,
+            )
             if (languageSelectionRequired || languageDialog) {
                 LanguageDialog(currentLanguage, languageSelectionRequired,
                     onDismiss = { languageDialog = false },
