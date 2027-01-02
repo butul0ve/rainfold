@@ -25,7 +25,7 @@ Touch and hold the Rainfold launcher icon. **Last scene** starts the current mix
 
 ## Google Play updates
 
-When Android reports Google Play as the installer, the player options menu offers **Check for updates**. This manual check uses the Google Play In-App Updates API. If an update is available, the user can open the Play listing to install it. A failed check or a 10-second timeout offers the same link without claiming the app is up to date. Other installations have no update menu item. Playback and startup do not initiate checks, and Rainfold has no INTERNET permission.
+When Android reports Google Play as the installer, the player options menu offers **Check for updates**. This manual check uses the Google Play In-App Updates API. Check state and its 10-second deadline live in `PlaybackViewModel`, so Activity recreation preserves an in-flight check or result without repeating the request, while restoring the task after process death does not trigger an automatic check. If an update is available, the user can open the Play listing to install it; the "update available" notice is shown at most once per rolling 24 hours from the last actual showing on an active screen, saved locally across restarts without reopening if the system clock moves backwards. Within those 24 hours, a repeated check that still sees an available update shows a 24-hour notice limit message with the Play link instead of repeating the update-available notice or reporting no updates, while up-to-date and failure/timeout outcomes keep their usual messages. Other installations have no update menu item. Playback, startup and process restoration do not initiate checks, and Rainfold has no INTERNET permission.
 
 ## Language
 

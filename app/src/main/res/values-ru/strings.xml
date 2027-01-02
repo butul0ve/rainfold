@@ -127,6 +127,7 @@
     <string name="check_updates">Проверить обновления</string>
     <string name="checking_updates">Проверяем обновления в Google Play…</string>
     <string name="update_available">В Google Play доступно обновление.</string>
+    <string name="update_cooldown">Сообщение об обновлении показывается не чаще раза в 24 часа. Попробуйте позже или откройте Google Play.</string>
     <string name="no_updates">В Google Play нет доступных обновлений.</string>
     <string name="update_failed">Не удалось проверить обновления. Попробуйте позже или откройте Google Play.</string>
     <string name="store_unavailable">Не удалось открыть Google Play.</string>

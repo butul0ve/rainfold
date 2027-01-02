@@ -127,6 +127,7 @@
     <string name="check_updates">Check for updates</string>
     <string name="checking_updates">Checking Google Play…</string>
     <string name="update_available">An update is available on Google Play.</string>
+    <string name="update_cooldown">Update notices are shown at most once every 24 hours. Try again later or check Google Play.</string>
     <string name="no_updates">No updates available on Google Play.</string>
     <string name="update_failed">Could not check for updates. Try again later or check Google Play.</string>
     <string name="store_unavailable">Could not open Google Play.</string>

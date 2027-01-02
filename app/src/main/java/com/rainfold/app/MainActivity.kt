@@ -6,11 +6,15 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.os.LocaleListCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rainfold.app.localization.AppLanguage
@@ -45,7 +49,24 @@ class MainActivity : AppCompatActivity() {
                 )
             }
             val viewModel: PlaybackViewModel = viewModel()
+            val lifecycleOwner = LocalLifecycleOwner.current
+            DisposableEffect(lifecycleOwner, viewModel) {
+                val observer = LifecycleEventObserver { _, event ->
+                    when (event) {
+                        Lifecycle.Event.ON_RESUME -> viewModel.setUpdateScreenActive(true)
+                        Lifecycle.Event.ON_PAUSE -> viewModel.setUpdateScreenActive(false)
+                        else -> Unit
+                    }
+                }
+                viewModel.setUpdateScreenActive(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose {
+                    lifecycleOwner.lifecycle.removeObserver(observer)
+                    viewModel.setUpdateScreenActive(false)
+                }
+            }
             val state by viewModel.state.collectAsStateWithLifecycle()
+            val updateStatus by viewModel.updateStatus.collectAsStateWithLifecycle()
             val sceneActions = SceneActions(
                 select = viewModel::selectScene,
                 save = viewModel::saveScene,
@@ -83,6 +104,11 @@ class MainActivity : AppCompatActivity() {
                 onModeSelected = viewModel::selectMode,
                 onReminderChanged = viewModel::configureReminder,
                 onSeek = viewModel::seekSession,
+                updateStatus = updateStatus,
+                onCheckUpdates = viewModel::checkForUpdates,
+                onDismissUpdates = viewModel::dismissUpdates,
+                onStoreUnavailable = viewModel::markStoreUnavailable,
+                onAvailableUpdateShown = viewModel::onAvailableUpdateShown,
             )
         }
     }

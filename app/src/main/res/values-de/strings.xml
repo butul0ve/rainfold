@@ -127,6 +127,7 @@
     <string name="check_updates">Nach Updates suchen</string>
     <string name="checking_updates">Suche bei Google Play nach Updates…</string>
     <string name="update_available">Bei Google Play ist ein Update verfügbar.</string>
+    <string name="update_cooldown">Update-Hinweise werden höchstens einmal alle 24 Stunden angezeigt. Versuche es später erneut oder öffne Google Play.</string>
     <string name="no_updates">Bei Google Play sind keine Updates verfügbar.</string>
     <string name="update_failed">Suche fehlgeschlagen. Versuche es später erneut oder öffne Google Play.</string>
     <string name="store_unavailable">Google Play konnte nicht geöffnet werden.</string>

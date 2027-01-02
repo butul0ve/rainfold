@@ -127,6 +127,7 @@
     <string name="check_updates">检查更新</string>
     <string name="checking_updates">正在检查 Google Play 中的更新…</string>
     <string name="update_available">Google Play 有可用更新。</string>
+    <string name="update_cooldown">更新提示每 24 小时最多显示一次。请稍后重试或打开 Google Play。</string>
     <string name="no_updates">Google Play 暂无可用更新。</string>
     <string name="update_failed">检查失败。请稍后重试或打开 Google Play。</string>
     <string name="store_unavailable">无法打开 Google Play。</string>
